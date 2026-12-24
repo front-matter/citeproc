@@ -155,63 +155,78 @@ func (n *Name) parseSuffix() {
 	n.Given = n.Given[:loc[0]]
 }
 
-// Initialize renders a given name with initials, for a style's
-// initialize-with option: every word or hyphenated part that starts with
-// an upper-case letter becomes its first letter followed by with. When
-// hyphen is true (initialize-with-hyphen, the default), hyphenated names
-// keep their hyphen ("Hans-Joseph" → "H.-J."). Trailing whitespace of with
-// is dropped at the end. Words in lower case are kept whole.
+// Initialize renders a given name for a style's initialize-with option,
+// following citeproc-js. The name is split at spaces, periods and hyphens:
 //
-// Ported from hayagriva's Person::initials (types/persons.rs); existing
-// initials such as "J.R.R." are split at the periods.
-func Initialize(given, with string, hyphen bool) string {
+//   - a part followed by a period is an abbreviation and is kept as
+//     written ("Ph." stays "Ph", "Me." stays "Me");
+//   - with initialize, other parts starting with a capital become their
+//     first letter ("John" → "J", "ME" → "M");
+//   - without it (initialize="false"), only single letters count as
+//     initials ("M E" → "M.E." with "."), and words are kept;
+//   - lower-case parts (particles) are kept whole.
+//
+// Initials are followed by with, whose trailing spaces are dropped at the
+// end and before a word. With hyphen (initialize-with-hyphen, the
+// default), hyphenated initials keep the hyphen ("Hans-Joseph" → "H.-J.").
+func Initialize(given, with string, initialize, hyphen bool) string {
 	var b strings.Builder
 	sepTrim := strings.TrimRight(with, " \t")
 	parts := splitGiven(given)
+	initial := make([]bool, len(parts))
+	for i, p := range parts {
+		switch {
+		case p.lower && p.afterHyphen && initialize:
+			// citeproc-js drops a lower-case part of a hyphenated name
+			// ("Guo-ping" → "G").
+			parts[i].text = ""
+			continue
+		case p.lower:
+		case p.period:
+			initial[i] = true
+		case initialize:
+			initial[i] = true
+			parts[i].text = initialOf(p.text)
+		default:
+			initial[i] = firstGrapheme(p.text) == p.text
+		}
+	}
+	kept := parts[:0]
+	keptInitial := initial[:0]
+	for i, p := range parts {
+		if p.text != "" {
+			kept = append(kept, p)
+			keptInitial = append(keptInitial, initial[i])
+		}
+	}
+	parts, initial = kept, keptInitial
 	for i, p := range parts {
 		if i > 0 {
 			switch {
-			case parts[i-1].lower:
-				b.WriteByte(' ')
-			case p.lower:
-				b.WriteString(sepTrim)
-				b.WriteByte(' ')
-			case p.afterHyphen && hyphen:
-				b.WriteString(sepTrim)
+			case p.afterHyphen && hyphen && initial[i-1] && initial[i]:
+				b.WriteString(sepTrim + "-")
+			case p.afterHyphen && !initial[i-1] && !initial[i]:
 				b.WriteByte('-')
-			default:
+			case initial[i-1] && initial[i]:
 				b.WriteString(with)
+			case initial[i-1]:
+				b.WriteString(sepTrim + " ")
+			default:
+				b.WriteByte(' ')
 			}
 		}
-		if p.lower {
-			b.WriteString(p.text)
-			continue
-		}
-		b.WriteString(firstGrapheme(p.text))
+		b.WriteString(p.text)
 	}
-	if n := len(parts); n > 0 && !parts[n-1].lower {
+	if n := len(parts); n > 0 && initial[n-1] {
 		b.WriteString(sepTrim)
 	}
 	return strings.TrimRight(b.String(), " \t")
 }
 
-// AddInitialPeriods renders a given name that is not initialized
-// (initialize="false"): parts that are already a single letter get with
-// appended ("James T" → "James T."). Ported from hayagriva's
-// Person::first_name_with_delimiter.
-func AddInitialPeriods(given, with string) string {
-	words := strings.Split(given, " ")
-	for i, w := range words {
-		if w != "" && firstGrapheme(w) == w {
-			words[i] = w + strings.TrimRight(with, " \t")
-		}
-	}
-	return strings.Join(words, " ")
-}
-
 type givenPart struct {
 	text        string
 	lower       bool
+	period      bool // followed by a period
 	afterHyphen bool
 }
 
@@ -233,7 +248,12 @@ func splitGiven(s string) []givenPart {
 		case r == '-':
 			flush(i)
 			afterHyphen = len(parts) > 0
-		case r == '.' || unicode.IsSpace(r):
+		case r == '.':
+			flush(i)
+			if n := len(parts); n > 0 {
+				parts[n-1].period = true
+			}
+		case unicode.IsSpace(r):
 			flush(i)
 		case start < 0:
 			start = i
@@ -241,6 +261,18 @@ func splitGiven(s string) []givenPart {
 	}
 	flush(len(s))
 	return parts
+}
+
+// initialOf returns the initial of a name part: its first letter, or for
+// a part starting with two capitals and then a lower-case letter
+// (Mongolian "TSerendorjiin") the first two letters, the second
+// lower-cased ("Ts").
+func initialOf(s string) string {
+	rs := []rune(s)
+	if len(rs) >= 3 && unicode.IsUpper(rs[0]) && unicode.IsUpper(rs[1]) && unicode.IsLower(rs[2]) {
+		return string(rs[0]) + string(unicode.ToLower(rs[1]))
+	}
+	return firstGrapheme(s)
 }
 
 // firstGrapheme returns the first letter of s with any combining marks that

@@ -75,8 +75,8 @@ func FuzzNormalize(f *testing.F) {
 			// one, a second pass may only find more particles.
 			return
 		}
-		_ = Initialize(n.Given, ". ", true)
-		_ = AddInitialPeriods(n.Given, ".")
+		_ = Initialize(n.Given, ". ", true, true)
+		_ = Initialize(n.Given, ".", false, true)
 	})
 }
 

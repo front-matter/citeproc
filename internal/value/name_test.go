@@ -106,48 +106,48 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-// Ported from hayagriva types/persons.rs person_initials. hayagriva's None
-// delimiter is "" here.
+// Ported from hayagriva types/persons.rs person_initials and
+// person_middle_initial. hayagriva's None delimiter is "" here.
 func TestInitialize(t *testing.T) {
 	tests := []struct {
-		given, with string
-		hyphen      bool
-		want        string
+		given, with        string
+		initialize, hyphen bool
+		want               string
 	}{
-		{"Courtney Deliah", ".", true, "C.D."},
-		{"Courtney Deliah", ". ", true, "C. D."},
-		{"Courtney Deliah", "", true, "CD"},
-		{"Hans-Joseph", ". ", true, "H.-J."},
-		{"Hans-Joseph", ".", true, "H.-J."},
-		{"Hans-Joseph", "", true, "H-J"},
-		{"Hans-Joseph", ". ", false, "H. J."},
-		{"Hans-Joseph", ".", false, "H.J."},
-		{"Hans-Joseph", "", false, "HJ"},
-		// Beyond hayagriva's tests.
-		{"J.R.R.", ". ", true, "J. R. R."},
-		{"John", ". ", true, "J."},
-		{"Émile", ". ", true, "É."},
-		{"Jean de", ". ", true, "J. de"},
-		{"", ". ", true, ""},
+		{"Courtney Deliah", ".", true, true, "C.D."},
+		{"Courtney Deliah", ". ", true, true, "C. D."},
+		{"Courtney Deliah", "", true, true, "CD"},
+		{"Hans-Joseph", ". ", true, true, "H.-J."},
+		{"Hans-Joseph", ".", true, true, "H.-J."},
+		{"Hans-Joseph", "", true, true, "H-J"},
+		{"Hans-Joseph", ". ", true, false, "H. J."},
+		{"Hans-Joseph", ".", true, false, "H.J."},
+		{"Hans-Joseph", "", true, false, "HJ"},
+		{"James T", ".", false, true, "James T."},
+		{"James T", ". ", false, true, "James T."},
+		{"James", ".", false, true, "James"},
+		// hayagriva gives "J. R. R."; citeproc-js joins initials with the
+		// delimiter as given (name_InitialsInitializeFalsePeriod).
+		{"J R R", ".", false, true, "J.R.R."},
+		// Beyond hayagriva's tests: citeproc-js's rules for existing
+		// initials and abbreviations (name_Initials* fixtures).
+		{"J.R.R.", ". ", true, true, "J. R. R."},
+		{"John", ". ", true, true, "J."},
+		{"Émile", ". ", true, true, "É."},
+		{"Jean de", ". ", true, true, "J. de"},
+		{"", ". ", true, true, ""},
+		{"ME", " ", true, true, "M"},
+		{"ME.", " ", true, true, "ME"},
+		{"Ph. M.E.", "", true, true, "PhME"},
+		{"John M.E.", " ", false, true, "John M E"},
+		{"ME", ".", false, true, "ME"},
+		{"Jean-Pierre", ".", false, true, "Jean-Pierre"},
+		{"Guo-ping", "", true, true, "G"},
+		{"TSerendorjiin", ".", true, true, "Ts."},
 	}
 	for _, tt := range tests {
-		if got := Initialize(tt.given, tt.with, tt.hyphen); got != tt.want {
-			t.Errorf("Initialize(%q, %q, %v) = %q, want %q", tt.given, tt.with, tt.hyphen, got, tt.want)
-		}
-	}
-}
-
-// Ported from hayagriva types/persons.rs person_middle_initial.
-func TestAddInitialPeriods(t *testing.T) {
-	tests := []struct{ given, with, want string }{
-		{"James T", ".", "James T."},
-		{"James T", ". ", "James T."},
-		{"James", ".", "James"},
-		{"J R R", ".", "J. R. R."},
-	}
-	for _, tt := range tests {
-		if got := AddInitialPeriods(tt.given, tt.with); got != tt.want {
-			t.Errorf("AddInitialPeriods(%q, %q) = %q, want %q", tt.given, tt.with, got, tt.want)
+		if got := Initialize(tt.given, tt.with, tt.initialize, tt.hyphen); got != tt.want {
+			t.Errorf("Initialize(%q, %q, %v, %v) = %q, want %q", tt.given, tt.with, tt.initialize, tt.hyphen, got, tt.want)
 		}
 	}
 }
