@@ -1,6 +1,6 @@
 module github.com/front-matter/citeproc
 
-go 1.23.2
+go 1.27.0
 
 require github.com/spf13/cobra v1.8.1
 
