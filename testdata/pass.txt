@@ -1,0 +1,6 @@
+# The ratchet (plan.md §4): fixtures that must keep passing.
+# CSL test-suite fixtures are listed by name, fixtures from testdata/hayagriva
+# as "hayagriva/<name>". Add newly passing fixtures with
+#   go test ./internal/testsuite -update-pass
+# (set CITEPROC_TEST_SUITE to include the suite). Lines starting with # are
+# comments.

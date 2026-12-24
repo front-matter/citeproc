@@ -14,6 +14,9 @@ citationberg (https://github.com/typst/citationberg), version 0.7.0
   The page-range formatting in internal/value/pages.go and its tests are
   ported from citationberg.
 
+The fixtures in testdata/hayagriva/ are copied unchanged from hayagriva
+0.10.1 (tests/local/), under the same licence.
+
 The following are used as references for behaviour only; no code is
 included:
 
