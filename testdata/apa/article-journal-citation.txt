@@ -1,0 +1,28 @@
+>>===== MODE =====>>
+citation
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+(Smith & Jones, 2019)
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "article",
+    "type": "article-journal",
+    "author": [{"family": "Smith", "given": "Jane"}, {"family": "Jones", "given": "Bob"}],
+    "title": "An article title",
+    "container-title": "Journal of Things",
+    "volume": "12",
+    "issue": "3",
+    "page": "45-67",
+    "DOI": "10.1234/abcd",
+    "issued": {"date-parts": [[2019, 5, 1]]}
+  }
+]
+<<===== INPUT =====<<

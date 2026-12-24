@@ -1,0 +1,30 @@
+>>===== MODE =====>>
+bibliography
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">Smith, J., &#38; Jones, B. (2019). An article title. <i>Journal of Things</i>, <i>12</i>(3), 45–67. https://doi.org/10.1234/abcd</div>
+</div>
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "article",
+    "type": "article-journal",
+    "author": [{"family": "Smith", "given": "Jane"}, {"family": "Jones", "given": "Bob"}],
+    "title": "An article title",
+    "container-title": "Journal of Things",
+    "volume": "12",
+    "issue": "3",
+    "page": "45-67",
+    "DOI": "10.1234/abcd",
+    "issued": {"date-parts": [[2019, 5, 1]]}
+  }
+]
+<<===== INPUT =====<<

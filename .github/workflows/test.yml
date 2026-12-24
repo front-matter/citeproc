@@ -33,16 +33,27 @@ jobs:
           # The suite has no licence, so it is fetched, not vendored.
           ref: 6eefc5b07c6969ab8999e48542acbcc131cba864
           path: csl-test-suite
+      - name: Check out the CSL locales
+        uses: actions/checkout@v7
+        with:
+          repository: citation-style-language/locales
+          # The commit pinned in testdata/README.md; change both together.
+          # Fixtures in languages other than the three embedded locales
+          # need the full set.
+          ref: 8bef426f89f38c0789223c50e53ec2197bc50bb3
+          path: csl-locales
       - name: Test
         run: go test -race ./...
         env:
           CITEPROC_TEST_SUITE: ${{ github.workspace }}/csl-test-suite/processor-tests/humans
+          CITEPROC_CSL_LOCALES: ${{ github.workspace }}/csl-locales
       - name: CSL test-suite summary
         shell: bash
         env:
           CITEPROC_TEST_SUITE: ${{ github.workspace }}/csl-test-suite/processor-tests/humans
+          CITEPROC_CSL_LOCALES: ${{ github.workspace }}/csl-locales
         run: |
-          go test ./internal/testsuite -run '^(TestSuite|TestLocal)$' -v -count=1 \
+          go test ./internal/testsuite -run '^(TestSuite|TestLocal|TestAPA)$' -v -count=1 \
             | grep -E 'summary:|^ +(errors|skipped): ' > summary.txt
           cat summary.txt
           { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

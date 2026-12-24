@@ -1,0 +1,26 @@
+>>===== MODE =====>>
+bibliography
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">Doe, J. A. (2020). <i>The book title: A subtitle</i>. Academic Press.</div>
+</div>
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "book",
+    "type": "book",
+    "author": [{"family": "Doe", "given": "John A."}],
+    "title": "The book title: A subtitle",
+    "publisher": "Academic Press",
+    "issued": {"date-parts": [[2020]]}
+  }
+]
+<<===== INPUT =====<<

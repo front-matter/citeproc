@@ -2,7 +2,6 @@ package testsuite
 
 import (
 	"bufio"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -34,12 +33,22 @@ func TestSuite(t *testing.T) {
 	if dir == "" {
 		t.Skip("set CITEPROC_TEST_SUITE to run the CSL test suite")
 	}
+	if os.Getenv("CITEPROC_CSL_LOCALES") == "" {
+		// pass.txt lists fixtures in languages the embedded locales lack.
+		t.Fatal("set CITEPROC_CSL_LOCALES to a checkout of the CSL locales too (see testdata/README.md)")
+	}
 	runDir(t, dir, "")
 }
 
 // TestLocal runs the fixtures ported from hayagriva's tests/local.
 func TestLocal(t *testing.T) {
 	runDir(t, filepath.Join("..", "..", "testdata", "hayagriva"), "hayagriva/")
+}
+
+// TestAPA runs our APA 7 goldens (testdata/apa), which name the embedded
+// apa style instead of including it.
+func TestAPA(t *testing.T) {
+	runDir(t, filepath.Join("..", "..", "testdata", "apa"), "apa/")
 }
 
 func runDir(t *testing.T, dir, prefix string) {
@@ -130,9 +139,7 @@ func (s *summary) add(r Result) {
 		s.skips[r.Reason]++
 	case Error:
 		msg := r.Err.Error()
-		if errors.Is(r.Err, ErrNotImplemented) {
-			msg = ErrNotImplemented.Error()
-		} else if i := strings.Index(msg, ":"); i > 0 {
+		if i := strings.Index(msg, ":"); i > 0 {
 			msg = msg[:i] // "style", "input", "citation items"
 		}
 		s.errText[msg]++

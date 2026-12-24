@@ -1,0 +1,28 @@
+>>===== MODE =====>>
+citation
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+(Doe, 2020, p. 12)
+<<===== RESULT =====<<
+
+>>===== CITATION-ITEMS =====>>
+[[{"id": "book", "locator": "12", "label": "page"}]]
+<<===== CITATION-ITEMS =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "book",
+    "type": "book",
+    "author": [{"family": "Doe", "given": "John A."}],
+    "title": "The book title: A subtitle",
+    "publisher": "Academic Press",
+    "issued": {"date-parts": [[2020]]}
+  }
+]
+<<===== INPUT =====<<
