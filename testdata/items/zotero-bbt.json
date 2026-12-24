@@ -1,0 +1,37 @@
+[
+  {
+    "id": "doeOriginSpecies2020",
+    "citation-key": "doeOriginSpecies2020",
+    "type": "article-journal",
+    "title": "On the <i>Origin</i> of Species",
+    "container-title": "Journal of Examples",
+    "container-title-short": "J. Ex.",
+    "title-short": "Origin of Species",
+    "page": "101-108",
+    "volume": 12,
+    "issue": 3,
+    "DOI": "10.1234/example.1",
+    "PMID": "12345678",
+    "author": [
+      {"family": "Doe", "given": "Jane"},
+      {"family": "Berg", "given": "Anna", "non-dropping-particle": "van der"},
+      {"literal": "World Health Organization"}
+    ],
+    "translator": [{"family": "Smith", "given": "John"}],
+    "issued": {"date-parts": [[2020, 5, 17]]},
+    "accessed": {"date-parts": [[2024, 1, 2]]},
+    "original-date": {"date-parts": [[1859]]}
+  },
+  {
+    "id": "roeDataset2021",
+    "citation-key": "roeDataset2021",
+    "type": "dataset",
+    "title": "A Dataset",
+    "publisher": "Zenodo",
+    "version": "1.0",
+    "genre": "Data set",
+    "author": [{"family": "Roe", "given": "Richard"}],
+    "issued": {"date-parts": [[2021]]},
+    "submitted": {"date-parts": [[2020, 12, 1]]}
+  }
+]

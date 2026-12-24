@@ -6,5 +6,6 @@
 // docs/port-map.md for how hayagriva modules map to packages in this module.
 //
 // The package is under construction: today it exposes the embedded styles
-// and locales and parses styles with LoadStyle and ParseStyle.
+// and locales, parses styles with LoadStyle and ParseStyle, and decodes
+// CSL-JSON items with ParseItems.
 package citeproc

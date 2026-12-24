@@ -1,0 +1,29 @@
+citeproc
+Copyright (c) 2024-2026 Front Matter
+Licensed under the MIT License (see LICENSE).
+
+This product includes software derived from the following projects.
+
+hayagriva (https://github.com/typst/hayagriva), version 0.10.1
+  Licensed under the MIT License or the Apache License 2.0, at your option.
+  citeproc ports hayagriva's architecture and algorithms to Go; see
+  docs/port-map.md. Ported files name their hayagriva source.
+
+citationberg (https://github.com/typst/citationberg), version 0.7.0
+  Licensed under the MIT License or the Apache License 2.0, at your option.
+  The page-range formatting in internal/value/pages.go and its tests are
+  ported from citationberg.
+
+The following are used as references for behaviour only; no code is
+included:
+
+citeproc-js (https://github.com/Juris-M/citeproc-js)
+  Licensed under the CPAL 1.0 or the AGPL 3.0. citeproc follows its
+  behaviour for name-particle parsing (internal/value/name.go) and for
+  "key: value" fields in notes (item_note.go), and uses the same two
+  regular expressions for note fields so that the same notes are accepted.
+
+The bundled CSL styles (styles/) and locales (locales/) come from the
+Citation Style Language project (https://citationstyles.org) and are
+licensed under the Creative Commons Attribution-ShareAlike 3.0 License.
+Each file keeps its <rights> notice.
