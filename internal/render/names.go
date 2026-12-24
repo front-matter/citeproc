@@ -1,0 +1,472 @@
+package render
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/front-matter/citeproc/internal/csl"
+	"github.com/front-matter/citeproc/internal/value"
+)
+
+// nameOpts are cs:name's options with the schema defaults applied.
+type nameOpts struct {
+	and                   csl.NameAnd
+	delimPrecedesEtAl     csl.DelimiterRule
+	delimPrecedesLast     csl.DelimiterRule
+	etAlMin, etAlUseFirst int
+	etAlUseLast           bool
+	initialize            bool
+	initializeWith        *string
+	sortOrder             csl.NameAsSortOrder
+	sortSep               string
+	form                  csl.NameForm
+	delim                 string
+}
+
+func resolveNameOpts(o csl.NameOptions) nameOpts {
+	r := nameOpts{
+		and:               o.And,
+		delimPrecedesEtAl: o.DelimiterPrecedesEtAl,
+		delimPrecedesLast: o.DelimiterPrecedesLast,
+		initialize:        true,
+		initializeWith:    o.InitializeWith,
+		sortOrder:         o.NameAsSortOrder,
+		sortSep:           ", ",
+		form:              o.Form,
+		delim:             ", ",
+	}
+	if r.delimPrecedesEtAl == "" {
+		r.delimPrecedesEtAl = csl.DelimiterContextual
+	}
+	if r.delimPrecedesLast == "" {
+		r.delimPrecedesLast = csl.DelimiterContextual
+	}
+	if o.EtAlMin != nil {
+		r.etAlMin = *o.EtAlMin
+	}
+	r.etAlUseFirst = -1 // unset: no et-al abbreviation
+	if o.EtAlUseFirst != nil {
+		r.etAlUseFirst = *o.EtAlUseFirst
+	}
+	if o.EtAlUseLast != nil {
+		r.etAlUseLast = *o.EtAlUseLast
+	}
+	if o.Initialize != nil {
+		r.initialize = *o.Initialize
+	}
+	if o.SortSeparator != nil {
+		r.sortSep = *o.SortSeparator
+	}
+	if o.Delimiter != nil {
+		r.delim = *o.Delimiter
+	}
+	if r.form == "" {
+		r.form = csl.NameLong
+	}
+	return r
+}
+
+// namesEl renders cs:names: each variable's name list with its label,
+// joined by the names delimiter, or else the first non-empty cs:substitute
+// child.
+func (c *ctx) namesEl(n *csl.Names) *Node {
+	el := n
+	if c.inherit != nil && n.Name == nil && n.EtAl == nil && n.Label == nil {
+		// A shorthand cs:names in cs:substitute takes cs:name, cs:et-al
+		// and cs:label from the cs:names it substitutes for.
+		cp := *n
+		cp.Name, cp.EtAl, cp.Label, cp.LabelBeforeName = c.inherit.Name, c.inherit.EtAl, c.inherit.Label, c.inherit.LabelBeforeName
+		el = &cp
+	}
+	opts := resolveNameOpts(el.NameOptionsIn(c.scope))
+	content := c.nameVars(el, opts)
+	if content.empty() && n.Substitute != nil {
+		c.tried++
+		content = c.substitute(n)
+		if content.empty() {
+			return nil
+		}
+		c.found++
+		return c.wrap(content, n.Formatting, n.Affixes, n.Display, false)
+	}
+	c.called(!content.empty())
+	if content.empty() {
+		return nil
+	}
+	return c.wrap(content, n.Formatting, n.Affixes, n.Display, false)
+}
+
+// substitute renders the first child of n's cs:substitute that produces
+// output. The variables it renders are suppressed for the rest of the
+// entry (see ctx.used).
+func (c *ctx) substitute(n *csl.Names) *Node {
+	saved := c.inherit
+	c.inherit = n
+	c.subst++
+	defer func() { c.inherit = saved; c.subst-- }()
+	for _, el := range n.Substitute.Children {
+		tried, found := c.tried, c.found
+		out := c.element(el)
+		c.tried, c.found = tried, found
+		if !out.empty() {
+			return out
+		}
+	}
+	return nil
+}
+
+// nameVars renders the name variables of n.
+func (c *ctx) nameVars(n *csl.Names, opts nameOpts) *Node {
+	vars := n.Variables
+	// editor and translator with the same names render once, labelled
+	// with the editortranslator term.
+	var merged map[string]bool
+	if contains(vars, "editor") && contains(vars, "translator") {
+		ed, tr := c.names("editor"), c.names("translator")
+		if len(ed) > 0 && sameNames(ed, tr) && c.term("editortranslator", csl.FormLong, false) != "" {
+			merged = map[string]bool{"translator": true}
+		}
+	}
+	if opts.form == csl.NameCount {
+		total := 0
+		for _, v := range vars {
+			if merged[v] {
+				continue
+			}
+			total += c.shownCount(len(c.names(v)), opts)
+		}
+		if total == 0 {
+			return nil
+		}
+		return leaf(itoa(total))
+	}
+	var out []*Node
+	for _, v := range vars {
+		if merged[v] {
+			continue
+		}
+		ns := c.names(v)
+		if len(ns) == 0 {
+			continue
+		}
+		list := c.nameList(ns, opts, n)
+		if list.empty() {
+			continue
+		}
+		c.used(v)
+		if merged != nil && v == "editor" {
+			c.used("translator")
+		}
+		termName := v
+		if merged != nil && v == "editor" {
+			termName = "editortranslator"
+		}
+		var lab *Node
+		if n.Label != nil {
+			lab = c.nameLabel(n.Label, termName, len(ns) > 1)
+		}
+		if n.LabelBeforeName {
+			out = append(out, seq(lab, list))
+		} else {
+			out = append(out, seq(list, lab))
+		}
+	}
+	return join(out, n.DelimiterIn(c.scope))
+}
+
+func contains(xs []string, s string) bool {
+	for _, x := range xs {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func sameNames(a, b []value.Name) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *ctx) nameLabel(l *csl.Label, term string, plural bool) *Node {
+	switch l.Plural {
+	case csl.PluralAlways:
+		plural = true
+	case csl.PluralNever:
+		plural = false
+	}
+	content := leaf(c.term(term, l.Form, plural))
+	if content == nil {
+		return nil
+	}
+	if l.StripPeriods {
+		stripPeriods(content)
+	}
+	applyCase(content, l.TextCase, c.english)
+	return c.wrap(content, l.Formatting, l.Affixes, "", false)
+}
+
+// truncated reports whether et-al abbreviation applies to n names, and how
+// many are shown.
+func (c *ctx) truncated(n int, opts nameOpts) (bool, int) {
+	if opts.etAlMin > 0 && opts.etAlUseFirst >= 0 && n >= opts.etAlMin && opts.etAlUseFirst < n {
+		return true, opts.etAlUseFirst
+	}
+	return false, n
+}
+
+func (c *ctx) shownCount(n int, opts nameOpts) int {
+	_, shown := c.truncated(n, opts)
+	return shown
+}
+
+// nameList renders a list of names with et-al abbreviation and the "and"
+// and delimiter rules.
+func (c *ctx) nameList(ns []value.Name, opts nameOpts, el *csl.Names) *Node {
+	trunc, shown := c.truncated(len(ns), opts)
+	if shown == 0 {
+		return nil
+	}
+	var nameEl *csl.Name
+	if el != nil {
+		nameEl = el.Name
+	}
+	rendered := make([]*Node, shown)
+	inverted := make([]bool, shown)
+	for i := 0; i < shown; i++ {
+		inv := opts.sortOrder == csl.SortOrderAll || opts.sortOrder == csl.SortOrderFirst && i == 0
+		inverted[i] = inv && !ns[i].IsLiteral()
+		rendered[i] = c.name(ns[i], opts, nameEl, inv)
+	}
+	precedes := func(rule csl.DelimiterRule, prevInverted bool, contextual bool) bool {
+		switch rule {
+		case csl.DelimiterAlways:
+			return true
+		case csl.DelimiterNever:
+			return false
+		case csl.DelimiterAfterInvertedName:
+			return prevInverted
+		}
+		return contextual
+	}
+	var parts []*Node
+	for i, r := range rendered {
+		if i > 0 {
+			last := i == shown-1 && !trunc
+			switch {
+			case last && opts.and != "":
+				andTerm := "&"
+				if opts.and == csl.AndText {
+					andTerm = c.term("and", csl.FormLong, false)
+				}
+				if precedes(opts.delimPrecedesLast, inverted[i-1], shown >= 3) {
+					parts = append(parts, leaf(opts.delim+andTerm+" "))
+				} else {
+					parts = append(parts, leaf(" "+andTerm+" "))
+				}
+			default:
+				parts = append(parts, leaf(opts.delim))
+			}
+		}
+		parts = append(parts, r)
+	}
+	if trunc {
+		if opts.etAlUseLast && len(ns)-shown >= 2 {
+			parts = append(parts, leaf(opts.delim+"… "), c.name(ns[len(ns)-1], opts, nameEl, opts.sortOrder == csl.SortOrderAll))
+		} else if etAl := c.etAl(el); etAl != nil {
+			if precedes(opts.delimPrecedesEtAl, inverted[shown-1], shown >= 2) {
+				parts = append(parts, leaf(opts.delim))
+			} else {
+				parts = append(parts, leaf(" "))
+			}
+			parts = append(parts, etAl)
+		}
+	}
+	list := seq(parts...)
+	if nameEl != nil {
+		return c.wrap(list, nameEl.Formatting, nameEl.Affixes, "", false)
+	}
+	return list
+}
+
+func (c *ctx) etAl(el *csl.Names) *Node {
+	term := "et-al"
+	var f csl.Formatting
+	if el != nil && el.EtAl != nil {
+		if el.EtAl.Term != "" {
+			term = el.EtAl.Term
+		}
+		f = el.EtAl.Formatting
+	}
+	return c.wrap(leaf(c.term(term, csl.FormLong, false)), f, csl.Affixes{}, "", false)
+}
+
+// name renders one name.
+func (c *ctx) name(n value.Name, opts nameOpts, el *csl.Name, inverted bool) *Node {
+	var famPart, givPart *csl.NamePart
+	if el != nil {
+		famPart, givPart = el.Family, el.Given
+	}
+	if n.IsLiteral() {
+		return c.namePart(c.richText(n.Literal), famPart)
+	}
+	if n.Family == "" && n.Given == "" {
+		return nil
+	}
+	if !romanesque(n.Family + n.Given) {
+		// Names in scripts without spaces between words (Chinese,
+		// Japanese, Korean) render family name first without a space.
+		fam := c.namePart(leaf(n.Family), famPart)
+		if opts.form == csl.NameShort || n.Given == "" {
+			return fam
+		}
+		return seq(fam, c.namePart(leaf(n.Given), givPart))
+	}
+	n = typographicApostrophes(n)
+	given := n.Given
+	if opts.initializeWith != nil && given != "" && n.Family != "" {
+		given = value.Initialize(given, *opts.initializeWith, opts.initialize, c.style.InitializeWithHyphen)
+	}
+	demote := c.style.DemoteNonDroppingParticle
+	if demote == "" {
+		demote = csl.DemoteDisplayAndSort
+	}
+	if opts.form == csl.NameShort || given == "" && n.DroppingParticle == "" {
+		fam := c.namePart(leaf(joinParticle(n.NonDroppingParticle, n.Family)), famPart)
+		if opts.form == csl.NameShort {
+			return fam
+		}
+		if given == "" && !inverted {
+			return seq(c.namePart(leaf(n.DroppingParticle), givPart), fam, c.suffix(n))
+		}
+	}
+	if !inverted {
+		// As in citeproc-js, the family name-part's formatting covers the
+		// non-dropping particle and the family name; its affixes also
+		// enclose the dropping particle and the suffix.
+		fam := c.namePartFormat(leaf(joinParticle(n.NonDroppingParticle, n.Family)), famPart)
+		var drop *Node
+		if n.DroppingParticle != "" {
+			drop = leaf(n.DroppingParticle)
+			if !endsJoining(n.DroppingParticle) {
+				drop = seq(drop, leaf(" "))
+			}
+		}
+		fam = c.namePartAffixes(seq(drop, fam, c.suffix(n)), famPart)
+		giv := c.namePart(leaf(given), givPart)
+		var sp *Node
+		if !giv.empty() && !fam.empty() {
+			sp = leaf(" ")
+		}
+		return seq(giv, sp, fam)
+	}
+	var fam, giv *Node
+	if demote == csl.DemoteDisplayAndSort {
+		fam = c.namePart(leaf(n.Family), famPart)
+		giv = c.namePart(leaf(joinWords(given, n.DroppingParticle, n.NonDroppingParticle)), givPart)
+	} else {
+		fam = c.namePart(leaf(joinParticle(n.NonDroppingParticle, n.Family)), famPart)
+		giv = c.namePart(leaf(joinWords(given, n.DroppingParticle)), givPart)
+	}
+	var sep *Node
+	if !giv.empty() && !fam.empty() {
+		sep = leaf(opts.sortSep)
+	}
+	var suf *Node
+	if n.Suffix != "" {
+		suf = leaf(opts.sortSep + n.Suffix)
+	}
+	return seq(fam, sep, giv, suf)
+}
+
+// suffix renders a name suffix in display order.
+func (c *ctx) suffix(n value.Name) *Node {
+	if n.Suffix == "" {
+		return nil
+	}
+	if n.CommaSuffix {
+		return leaf(", " + n.Suffix)
+	}
+	return leaf(" " + n.Suffix)
+}
+
+// joinParticle joins a particle and a name, without a space after a
+// particle ending in an apostrophe or hyphen ("d'Alembert").
+func joinParticle(particle, name string) string {
+	switch {
+	case particle == "":
+		return name
+	case name == "":
+		return particle
+	}
+	if endsJoining(particle) {
+		return particle + name
+	}
+	return particle + " " + name
+}
+
+func joinWords(ws ...string) string {
+	var kept []string
+	for _, w := range ws {
+		if w != "" {
+			kept = append(kept, w)
+		}
+	}
+	return strings.Join(kept, " ")
+}
+
+// namePart applies a cs:name-part's formatting, text-case and affixes.
+func (c *ctx) namePart(content *Node, p *csl.NamePart) *Node {
+	return c.namePartAffixes(c.namePartFormat(content, p), p)
+}
+
+func (c *ctx) namePartFormat(content *Node, p *csl.NamePart) *Node {
+	if content.empty() || p == nil {
+		return content
+	}
+	applyCase(content, p.TextCase, c.english)
+	return c.wrap(content, p.Formatting, csl.Affixes{}, "", false)
+}
+
+func (c *ctx) namePartAffixes(content *Node, p *csl.NamePart) *Node {
+	if content.empty() || p == nil {
+		return content
+	}
+	return c.wrap(content, csl.Formatting{}, p.Affixes, "", false)
+}
+
+// endsJoining reports whether a particle joins the next word without a
+// space ("d’", "al-").
+func endsJoining(s string) bool {
+	r, _ := utf8.DecodeLastRuneInString(s)
+	return r == '\'' || r == '’' || r == '-'
+}
+
+// typographicApostrophes replaces straight apostrophes in a name with ’,
+// as citeproc-js does.
+func typographicApostrophes(n value.Name) value.Name {
+	r := strings.NewReplacer("'", "’")
+	n.Family, n.Given = r.Replace(n.Family), r.Replace(n.Given)
+	n.DroppingParticle, n.NonDroppingParticle = r.Replace(n.DroppingParticle), r.Replace(n.NonDroppingParticle)
+	n.Suffix = r.Replace(n.Suffix)
+	return n
+}
+
+// romanesque reports whether s is written in a script that separates
+// names with spaces (Latin, Greek, Cyrillic, and the like).
+func romanesque(s string) bool {
+	for _, r := range s {
+		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
+			return false
+		}
+	}
+	return true
+}
