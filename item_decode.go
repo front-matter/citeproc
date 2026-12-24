@@ -1,6 +1,7 @@
 package citeproc
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json/jsontext"
 	"errors"
@@ -24,7 +25,7 @@ var errSkip = errors.New("skipped")
 // decodeItems streams the items of a CSL-JSON array (or of the "items"
 // array of an object) and calls add for each one.
 func decodeItems(r io.Reader, add func(it *Item, index, line int, warnings []*ItemError)) error {
-	lc := &lineCounter{r: r}
+	lc := &lineCounter{r: skipBOM(r)}
 	dec := jsontext.NewDecoder(lc,
 		jsontext.AllowInvalidUTF8(true),
 		// Duplicate names are allowed by the tokenizer so that we can
@@ -78,6 +79,10 @@ func decodeItems(r io.Reader, add func(it *Item, index, line int, warnings []*It
 			}
 			return fail(err)
 		}
+		if it == nil {
+			add(nil, index, d.line, d.warnings)
+			continue
+		}
 		add(it, index, d.line, d.warnings)
 	}
 	if _, err := dec.ReadToken(); err != nil { // ]
@@ -96,6 +101,16 @@ func decodeItems(r io.Reader, add func(it *Item, index, line int, warnings []*It
 		return fail(err)
 	}
 	return nil
+}
+
+// skipBOM drops a leading UTF-8 byte-order mark, which some Windows tools
+// write and JSON decoders reject.
+func skipBOM(r io.Reader) io.Reader {
+	br := bufio.NewReader(r)
+	if b, err := br.Peek(3); err == nil && bytes.Equal(b, []byte("\xef\xbb\xbf")) {
+		_, _ = br.Discard(3) // cannot fail: the bytes were just peeked
+	}
+	return br
 }
 
 // seekItemsMember reads an object up to the value of its "items" member.
@@ -299,7 +314,10 @@ func (d *itemDecoder) item() (*Item, error) {
 	}
 
 	if !hasID {
-		return nil, d.fail("missing id")
+		// An item without an id can't be cited. Skip it rather than fail
+		// the whole input.
+		d.warn("", -1, "missing id; the item is skipped")
+		return nil, nil
 	}
 	for target, s := range aliases {
 		if _, ok := it.vars[target]; !ok {
@@ -309,10 +327,11 @@ func (d *itemDecoder) item() (*Item, error) {
 	if note, ok := it.vars["note"]; ok {
 		d.applyNoteFields(it, note)
 	}
-	if it.typ == "" {
-		return nil, d.fail("missing type")
-	}
-	if !csl.IsItemType(it.typ) {
+	switch {
+	case it.typ == "":
+		// citeproc-js renders such items; type conditions are false.
+		d.warn("type", -1, "missing type")
+	case !csl.IsItemType(it.typ):
 		d.warn("type", -1, "unknown item type %q", it.typ)
 	}
 	if page, ok := it.vars["page"]; ok {

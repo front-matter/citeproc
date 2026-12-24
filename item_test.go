@@ -142,8 +142,6 @@ func TestParseItemsErrors(t *testing.T) {
 		{"not an array", `{"foo": 1}`, `expected an array`},
 		{"a string", `"items"`, `expected an array`},
 		{"item not an object", `[1]`, "line 1: item 0: not a JSON object"},
-		{"missing id", `[{"type": "book"}]`, "line 1: item 0: missing id"},
-		{"missing type", "[\n{\"id\": \"a\"}]", `line 2: item 0 ("a"): missing type`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -162,7 +160,9 @@ func TestParseItemsWarnings(t *testing.T) {
 		 "title": "First", "title": "Second"},
 		{"id": "a", "type": "book"},
 		{"type": "book", "accessed": [[2000]],
-		 "id": "c"}
+		 "id": "c"},
+		{"type": "book", "title": "No id"},
+		{"id": "d"}
 	]`)
 	var got []string
 	for _, w := range items.Warnings() {
@@ -176,12 +176,17 @@ func TestParseItemsWarnings(t *testing.T) {
 		`line 5: item 2 ("a"): duplicate key "a"; the first item with it is used`,
 		// The id comes after the field, on a later line.
 		`line 6: item 3 ("c"): accessed: expected a date object`,
+		`line 8: item 4: missing id; the item is skipped`,
+		`line 9: item 5 ("d"): type: missing type`,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Warnings()\n got %q\nwant %q", got, want)
 	}
-	if items.Len() != 3 {
-		t.Errorf("Len() = %d, want 3", items.Len())
+	if items.Len() != 4 {
+		t.Errorf("Len() = %d, want 4", items.Len())
+	}
+	if got := mustLookup(t, items, "d").Type(); got != "" {
+		t.Errorf("Type() = %q, want empty", got)
 	}
 	if _, ok := mustLookup(t, items, "a").Date("issued"); ok {
 		t.Error("an invalid date should not be set")
@@ -218,6 +223,9 @@ func TestParseItemsInput(t *testing.T) {
 			}
 		})
 	}
+
+	// A byte-order mark is ignored.
+	mustLookup(t, parseItemsString(t, "\xef\xbb\xbf[{\"id\": \"a\", \"type\": \"book\"}]"), "a")
 
 	// Invalid UTF-8 becomes U+FFFD instead of failing the input.
 	items := parseItemsString(t, "[{\"id\": \"a\", \"type\": \"book\", \"title\": \"caf\xe9\"}]")

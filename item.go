@@ -124,9 +124,10 @@ type Items struct {
 // U+FFFD. Zotero's conventions are normalized: "key: value" lines in "note"
 // (the Extra field) become variables, and journalAbbreviation and
 // shortTitle are aliases of container-title-short and title-short.
-// Problems that do not prevent decoding, such as an invalid date or a field
-// that appears twice in an item (the first is used), are reported by
-// Warnings.
+// Problems that do not prevent decoding, such as an invalid date, a field
+// that appears twice in an item (the first is used), a missing type, or an
+// item without an id (which is skipped), are reported by Warnings. A
+// leading byte-order mark is ignored.
 //
 // Items are looked up by citation-key, falling back to id. When two items
 // have the same key, the first wins and a warning is recorded.
@@ -134,7 +135,9 @@ func ParseItems(r io.Reader) (*Items, error) {
 	s := &Items{byKey: map[string]*Item{}, byID: map[string]*Item{}}
 	err := decodeItems(r, func(it *Item, index, line int, warnings []*ItemError) {
 		s.warnings = append(s.warnings, warnings...)
-		s.add(it, index, line)
+		if it != nil {
+			s.add(it, index, line)
+		}
 	})
 	if err != nil {
 		return nil, err
