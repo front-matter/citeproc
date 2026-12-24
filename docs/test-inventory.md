@@ -218,16 +218,17 @@ decision for the Go port.
 
 | File | Tests | Port? | Go destination |
 |---|---|---|---|
-| `src/types/mod.rs` | `parse_num`, `test_preserve_space_separator` | **Yes** | `internal/value/numeric_test.go` |
-| | `test_issue_227` (`page-range: 100` from YAML) | Adapt: CSL-JSON `"page": 100` | `internal/value/pages_test.go` |
-| `src/types/numeric.rs` | `test_mixed_range` | **Yes** | `internal/value/numeric_test.go` |
-| `src/types/page.rs` | `group_by`, `nonnumeric_page` | **Yes** | `internal/value/pages_test.go` |
-| `src/types/persons.rs` | `person_initials`, `person_middle_initial` | **Yes** | `internal/value/name_test.go` |
-| | `person_non_dropping_initials` | Adapt: only if the particle heuristic is kept | `internal/value/name_test.go` |
-| | `person_name_retrieval_order` | Adapt: keep the parsing/initials assertions, drop `name_first`/`given_first` | `internal/value/name_test.go` |
+| `src/types/mod.rs` | `parse_num`, `test_preserve_space_separator` | **Ported** (day 3a) | `internal/value/numeric_test.go` |
+| | `test_issue_227` (`page-range: 100` from YAML) | **Ported**, adapted to CSL-JSON `"page": 100` | `item_test.go` (`TestNumericPage`) |
+| `src/types/numeric.rs` | `test_mixed_range` | **Ported** | `internal/value/numeric_test.go` |
+| `src/types/page.rs` | `group_by`, `nonnumeric_page` | **Ported** | `internal/value/pages_test.go` |
+| `src/types/persons.rs` | `person_initials`, `person_middle_initial` | **Ported** | `internal/value/name_test.go` |
+| | `person_non_dropping_initials` | **Not ported.** Particle parsing follows citeproc-js, which only takes particles that start in lower case, so "Von Der Leyen" has none. `TestNormalize` asserts the opposite case | — |
+| | `person_name_retrieval_order` | Deferred to day 4: `name_first`/`given_first` are name rendering | `internal/render` |
 | `src/types/strings.rs` | `escaped_brace`, `escaped_dollar`, `escaped_backslash`, `normal_backslash` | No: hayagriva `{}`/`$` markup | — |
 | `src/types/time.rs` | `test_duration_parse`, `test_duration_range_parse` | No: YAML durations | — |
 | `src/lang/mod.rs` | `fold_char_class`, `fold_words`, `title_case_*` (9), `sentence_case*` (6), `online` | **Yes**, adjusting cases that encode behaviour we change (port-map §9 #16) | `internal/render/textcase_test.go` |
+| citationberg `src/lib.rs` | `page_range`, `page_range_prefix`, `test_bug_hayagriva_115` | **Ported** (day 3a; not counted in the 67) | `internal/value/pages_test.go` |
 | `src/csl/mod.rs` | `low_year_test` | **Yes** | `internal/render/date_test.go` |
 | | `test_transparent_locator_ibid` | Adapt: string locators instead of transparent ones | `internal/render` position test |
 | | `issue_243` (APA narrative citation, falls back to editors) | **Yes** | `testdata/apa/` golden |

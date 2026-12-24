@@ -42,6 +42,7 @@ commit. The CSL styles embedded in fixtures are CC BY-SA 3.0 in any case.
 | `hayagriva-pass.txt` | The 511 test-suite fixtures hayagriva 0.10.1 passes |
 | `apa-subset.txt` | The 263 fixtures whose CSL uses only features that `styles/apa.csl` uses |
 | `apa-target.txt` | The 179 fixtures in both lists: the denominator of the day-6 target (pass at least 80%) |
+| `items/zotero-builtin.json`, `items/zotero-bbt.json` | Synthetic CSL-JSON for two items as Zotero's built-in export and Better BibTeX write them (Extra-field notes, `journalAbbreviation`, string date parts, an attachment without a key). `TestZoteroBuiltinMatchesBBT` checks that both decode to the same items. Real exports are compared by `TestZoteroExports` when `CITEPROC_ZOTERO_EXPORT` and `CITEPROC_BBT_EXPORT` are set; they are never committed |
 
 Lines starting with `#` are comments. The ratchet file `pass.txt`
 (`plan.md` §4) is added once the runner exists and the first fixtures pass.

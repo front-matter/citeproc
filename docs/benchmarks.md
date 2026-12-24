@@ -28,3 +28,24 @@ styles and locales come from the content-keyed cache.
 About 80% of the cold parse is `encoding/xml` itself. The cached path is
 dominated by reading the embedded file and hashing it (SHA-256 over 85 KB);
 if that ever matters, a name-keyed cache in front of it would remove it.
+
+## Decoding CSL-JSON items (day 3a)
+
+Apple M1 Pro, Go 1.27.5, darwin/arm64. Median of 3 runs.
+
+`BenchmarkParseItems` (committed) decodes 2,000 items built from
+`testdata/items/zotero-builtin.json`: **15 ms, 54 MB/s**. On a real Zotero
+built-in export of 2,344 items (3.4 MB, not committed):
+
+| Decoder | Go | Time | Memory | Allocations |
+|---|---|---:|---:|---:|
+| `encoding/json` v1 API, `RawMessage` per field (first version) | 1.24.13 | 164 ms | 72 MB | 607k |
+| same code | 1.27.5 (v1 backed by v2) | 99 ms | 50 MB | 376k |
+| `encoding/json/jsontext`, one streaming pass (current) | 1.27.5 | **32 ms** | 20 MB | 209k |
+| lower bound: bare `jsontext` token walk | 1.27.5 | 10 ms | 2.5 MB | 13k |
+
+The switch to `jsontext` is why `go.mod` requires Go 1.27 (plan.md §7,
+question 8). A site parses its bibliography once per build, so even the
+first version would have been fast enough; the gains that matter more are
+streaming from the reader, line numbers in errors and warnings, and
+explicit handling of duplicate fields and invalid UTF-8.

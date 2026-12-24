@@ -324,7 +324,14 @@ export.
    `ErrUnknownItem` (section 5, point 4)? Or also accept the 8-character
    Zotero item key, taken from the end of the URI (`[@BDQRTS3T]`)? Requiring
    keys keeps the Markdown readable and the core simple; I'd start there.
-4. **Extra-field rules:** which `key: value` forms to accept in `note`.
+4. ~~**Extra-field rules:**~~ Answered on day 3a: citeproc's
+   `ParseItems` follows citeproc-js's `parseNoteFieldHacks` (see
+   `item_note.go`), except that a `type:` line is only used if its value is
+   a CSL type (as BBT does). Checked against a real library: the built-in
+   and BBT exports of 2,337 items decode to the same types and dates; the
+   remaining differences come from the exporters (BBT abbreviates journals,
+   normalises languages and page dashes, writes access dates in UTC).
+   Original question: which `key: value` forms to accept in `note`.
    citeproc-js's behaviour (variable names, `{:original-date: 1859}`
    brackets, name variables as `family || given`) is the reference; the
    exact rules need a short look at its source before day 3.
