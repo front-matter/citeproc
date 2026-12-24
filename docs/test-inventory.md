@@ -259,6 +259,12 @@ decision for the Go port.
    reports pass/fail/skip counts: 845 fixtures, 692 testable, 153 skipped,
    matching §1 and §2 exactly. The `types` tests are ported.
 2. **Day 4–5:** APA goldens cover the gaps in §3: primary-name-with-initials,
-   narrative citations, cite-item affixes, 21+ authors.
+   narrative citations, cite-item affixes, 21+ authors. Day 4 added the
+   first four (`testdata/apa/`: a book and a journal article, citation and
+   bibliography), run by `TestAPA`. The test-suite runner now renders: 516
+   pass, 176 fail, 153 skipped. One hayagriva test changed: citeproc-js
+   joins initials with the delimiter as given, so `Initialize("J R R", ".",
+   false)` is "J.R.R.", not hayagriva's "J. R. R."
+   (`name_InitialsInitializeFalsePeriod`).
 3. **Day 6:** measure against `testdata/apa-target.txt` (target: at least 144
    of 179), then seed the ratchet `testdata/pass.txt` from whatever passes.
