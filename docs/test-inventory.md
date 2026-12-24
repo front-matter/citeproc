@@ -254,9 +254,10 @@ decision for the Go port.
 
 ## 6. Next steps this inventory feeds
 
-1. **Day 3:** the runner reads fixtures from a checkout of the pinned commit,
-   applies hayagriva's skip reasons (§2) by name, and reports
-   pass/fail/skip counts. The `types` tests are ported in the same step.
+1. ~~**Day 3:**~~ Done. The runner reads fixtures from a checkout of the
+   pinned commit, applies hayagriva's skip reasons (§2) by name, and
+   reports pass/fail/skip counts: 845 fixtures, 692 testable, 153 skipped,
+   matching §1 and §2 exactly. The `types` tests are ported.
 2. **Day 4–5:** APA goldens cover the gaps in §3: primary-name-with-initials,
    narrative citations, cite-item affixes, 21+ authors.
 3. **Day 6:** measure against `testdata/apa-target.txt` (target: at least 144

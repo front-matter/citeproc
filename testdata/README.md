@@ -30,10 +30,29 @@ styles (2,863 independent, 8,002 dependent) and all 63 locales parse with no
 errors and no warnings.
 
 Without a licence, the CSL test-suite fixtures can't be redistributed, so
-they are not committed here. The test runner reads them from a local checkout
-of the pinned commit (the path will come from an environment variable; see the
-plan for day 3). Fixture names alone, as in the lists below, are fine to
-commit. The CSL styles embedded in fixtures are CC BY-SA 3.0 in any case.
+they are not committed here. The test runner (`internal/testsuite`) reads them
+from a checkout of the pinned commit; CI checks it out in
+`.github/workflows/test.yml`, which repeats the commit hash, so change both
+together. Fixture names alone, as in the lists below, are fine to commit. The
+CSL styles embedded in fixtures are CC BY-SA 3.0 in any case.
+
+### Running the test suite
+
+```sh
+git clone https://github.com/citation-style-language/test-suite /tmp/csl-test-suite
+git -C /tmp/csl-test-suite checkout 6eefc5b07c6969ab8999e48542acbcc131cba864
+CITEPROC_TEST_SUITE=/tmp/csl-test-suite/processor-tests/humans \
+go test ./internal/testsuite -run 'TestSuite$' -v
+```
+
+The test logs a summary of passes, failures, errors and skips by reason.
+Fixtures that don't pass are reported as skipped with the reason, unless they
+are in `pass.txt`; `-run 'TestSuite/<name>' -v` shows one fixture's output.
+`TestLocal` runs the fixtures in `hayagriva/` and needs no checkout.
+
+The runner applies hayagriva's skip rules (`internal/testsuite/skip.go`), so
+its counts compare with hayagriva's: at the pinned commits, 845 fixtures,
+692 testable and 153 skipped, the same split as `docs/test-inventory.md` §2.
 
 ## Files
 
@@ -42,7 +61,8 @@ commit. The CSL styles embedded in fixtures are CC BY-SA 3.0 in any case.
 | `hayagriva-pass.txt` | The 511 test-suite fixtures hayagriva 0.10.1 passes |
 | `apa-subset.txt` | The 263 fixtures whose CSL uses only features that `styles/apa.csl` uses |
 | `apa-target.txt` | The 179 fixtures in both lists: the denominator of the day-6 target (pass at least 80%) |
+| `pass.txt` | The ratchet (`plan.md` §4): fixtures that must keep passing. A listed fixture that fails, or can't be found, fails `TestSuite` or `TestLocal`. `go test ./internal/testsuite -update-pass` adds newly passing fixtures (with `CITEPROC_TEST_SUITE` set to include the suite). Fixtures from `hayagriva/` are listed as `hayagriva/<name>`, because three of their names also exist in the suite |
+| `hayagriva/` | The 17 fixtures of hayagriva's `tests/local`, vendored under its MIT licence (see `hayagriva/README.md`) |
 | `items/zotero-builtin.json`, `items/zotero-bbt.json` | Synthetic CSL-JSON for two items as Zotero's built-in export and Better BibTeX write them (Extra-field notes, `journalAbbreviation`, string date parts, an attachment without a key). `TestZoteroBuiltinMatchesBBT` checks that both decode to the same items. Real exports are compared by `TestZoteroExports` when `CITEPROC_ZOTERO_EXPORT` and `CITEPROC_BBT_EXPORT` are set; they are never committed |
 
-Lines starting with `#` are comments. The ratchet file `pass.txt`
-(`plan.md` §4) is added once the runner exists and the first fixtures pass.
+Lines starting with `#` are comments.
