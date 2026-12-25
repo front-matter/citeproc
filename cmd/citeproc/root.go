@@ -4,11 +4,14 @@ Copyright © 2024-2026 Front Matter <info@front-matter.io>
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"runtime/debug"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -99,13 +102,61 @@ Exit codes: 0 on success, 1 on errors, 2 on invalid arguments.`,
 	return cmd
 }
 
+func newZoteroCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "zotero",
+		Short: "Work with Zotero libraries",
+	}
+	var opts cli.ZoteroExportOptions
+	export := &cobra.Command{
+		Use:   "export [flags]",
+		Short: "Export a Zotero library or collection as CSL-JSON",
+		Long: `Export fetches the top-level items of a Zotero library, or of one
+collection, as CSL-JSON and writes them as one array, oldest first, so that
+a committed file changes little between exports.
+
+By default it reads from the Zotero app's local API, which must be turned
+on in Zotero → Settings → Advanced: "Allow other applications on this
+computer to communicate with Zotero". --url points to any server with the
+Zotero Web API v3 instead, such as zotero.org or defter.
+
+The API key (not needed for the local API or public libraries) is read
+from --key-file, else from $` + cli.APIKeyEnv + `.
+
+Exit codes: 0 on success, 1 on errors, 2 on invalid arguments.`,
+		Example: `  citeproc zotero export -o assets/bibliography.json
+  citeproc zotero export --collection "My site" -o assets/bibliography.json
+  citeproc zotero export --url https://api.zotero.org/groups/12345 --key-file ~/.zotero-key -o refs.json`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if err := cobra.NoArgs(cmd, args); err != nil {
+				return fmt.Errorf("%w: %w", cli.ErrUsage, err)
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cli.ZoteroExport(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), opts)
+		},
+	}
+	f := export.Flags()
+	f.StringVar(&opts.URL, "url", "", "library URL, such as https://api.zotero.org/users/<id> (default: the Zotero app's local API)")
+	f.StringVar(&opts.Collection, "collection", "", "collection key or name (default: the whole library)")
+	f.StringVar(&opts.KeyFile, "key-file", "", "file holding the API key (default: $"+cli.APIKeyEnv+")")
+	f.StringVarP(&opts.Out, "out", "o", "", `output file (default: stdout)`)
+	f.DurationVar(&opts.Timeout, "timeout", time.Minute, "timeout for each request")
+	cmd.AddCommand(export)
+	return cmd
+}
+
 // Execute runs the command and exits with 1 on errors, 2 on usage errors.
 func Execute() {
-	rootCmd.AddCommand(newRenderCmd())
+	rootCmd.AddCommand(newRenderCmd(), newZoteroCmd())
 	rootCmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fmt.Errorf("%w: %w", cli.ErrUsage, err)
 	})
-	if err := rootCmd.Execute(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := rootCmd.ExecuteContext(ctx)
+	stop()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err) //nolint:errcheck // nothing to do if stderr fails
 		if errors.Is(err, cli.ErrUsage) {
 			os.Exit(2)
