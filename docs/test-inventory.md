@@ -266,5 +266,13 @@ decision for the Go port.
    joins initials with the delimiter as given, so `Initialize("J R R", ".",
    false)` is "J.R.R.", not hayagriva's "J. R. R."
    (`name_InitialsInitializeFalsePeriod`).
-3. **Day 6:** measure against `testdata/apa-target.txt` (target: at least 144
-   of 179), then seed the ratchet `testdata/pass.txt` from whatever passes.
+   Day 5 added eight goldens for the rest of the gaps: year-suffixes
+   (citation and bibliography), et al. with 3 and 22 authors, cite
+   prefixes, suffixes and suppress-author, a blog post and software. All
+   12 pass. The runner now goes through the public `Processor`, and cite
+   prefixes and suffixes are no longer skipped (position and near-note
+   still are): 657 pass, 42 fail, 146 skipped. That includes all 511 of
+   hayagriva's passes, plus 146 it fails.
+3. ~~**Day 6:**~~ Reached on day 5: all 179 fixtures in
+   `testdata/apa-target.txt` pass (target: 144), and `testdata/pass.txt`
+   lists 678 fixtures (657 suite, 9 hayagriva, 12 APA).

@@ -331,7 +331,7 @@ APA's settings are in `styles/apa.csl:2087` and `:2102`:
 | 9 | Date `literal` ignored in the CSL-JSON path | `csl/taxonomy.rs:752-772` | Render literal dates | Low–medium |
 | 10 | Ambiguity compared on VT100-formatted strings; includes hidden and author-only items | `csl/mod.rs:1116` | Compare plain text of visible cites | Medium |
 | 11 | Disambiguation loop: max 3 passes; one shared `rerender` map, so after any mark later groups only try names in that pass | `csl/mod.rs:234-277` | Keep the order (names → choose → year-suffix), track state per group, loop to a fixed point with a cap | Medium |
-| 12 | Empty macro output and empty name lists sort **first** ascending; names compared bytewise, not collated | `csl/sort.rs:100-110`, `:175` | Empty keys last (spec); collate names too | Medium: anonymous works |
+| 12 | Empty macro output and empty name lists sort **first** ascending; names compared bytewise, not collated | `csl/sort.rs:100-110`, `:175` | Empty keys last (spec); collate names too. **Day 5:** done, with `x/text/collate` (tertiary strength, like `localeCompare`). As citeproc-js, sort text drops punctuation, name labels don't sort, and in citations every key that renders a date is followed by a hidden year-suffix key | Medium: anonymous works |
 | 13 | No HTML escaping in any writer | `csl/elem.rs:38-66`, `tests/citeproc.rs:288` | Escape like citeproc-js | **High** for Hugo output safety |
 | 14 | `container-title` with `form="short"` ignores `container-title-short`; no `journalAbbreviation`/`shortTitle` aliases | `csl/taxonomy.rs:725-750` | Short-form fallback for all `*-short` variables | Low |
 | 15 | Non-dropping particles re-detected from a fixed list even when CSL-JSON provides them | `csl/taxonomy.rs:809-830`, `types/persons.rs:440` | Keep the CSL-JSON fields | Medium |
@@ -340,7 +340,7 @@ APA's settings are in `styles/apa.csl:2087` and `:2102`:
 | 18 | `Names::delimiter` falls back to the inherited **name** delimiter, not `names-delimiter` | `cb:lib.rs:2162-2167` | Follow the spec | Low |
 | 19 | `form="count"` is lost when `initialize-with` is set (also inherited) | `rendering/names.rs:37-42` | Check `form="count"` first | Low |
 | 20 | Bibliography `citation-number` sort key is a no-op (`|_| 0`) | `csl/mod.rs:129-134` | Fix when numeric styles are in scope | None (out of scope) |
-| 21 | Only cited entries appear in the bibliography; no nocite | `csl/mod.rs:118-128` | `Bibliography()` lists cited items; add `Processor.Nocite(ids...)` (open question below) | Medium (API) |
+| 21 | Only cited entries appear in the bibliography; no nocite | `csl/mod.rs:118-128` | `Bibliography()` lists cited items; add `Processor.Nocite(ids...)`. **Day 5:** done; `Nocite("*")` adds all items | Medium (API) |
 | 22 | Near-note counts the last N **citations**, not note distance | `csl/mod.rs:160-168` | Follow the spec | None (note styles out of scope) |
 
 We port these as-is. They are spec-compatible or harmless:
@@ -359,7 +359,7 @@ section only records where each hayagriva test asset ends up.
 | hayagriva asset | Go destination | Notes |
 |---|---|---|
 | Fixture parser (`tests/citeproc.rs:50-219`, `:280-313`) | `internal/testsuite/fixture.go` | Accept any number of `=` in section headers (two local fixtures use four). Modes: `citation`, `bibliography`, `bibliography-full` |
-| Skip rules (`tests/citeproc.rs:401-410`, `:478-530`) | `internal/testsuite/skip.go` | Start with the same named skip reasons so pass counts compare; lift them as features land (ranges, HTML input, item prefix/suffix) |
+| Skip rules (`tests/citeproc.rs:401-410`, `:478-530`) | `internal/testsuite/skip.go` | Start with the same named skip reasons so pass counts compare; lift them as features land (ranges, HTML input, item prefix/suffix). Day 5 lifted cite prefix and suffix; position and near-note stay skipped, because the Processor computes positions |
 | Runner (`tests/citeproc.rs:532-635`) | `internal/testsuite/run_test.go` | One citation per `CITATION-ITEMS` group, otherwise one citation with all items. Plain text for citation mode, citeproc-js HTML for bibliography mode |
 | `tests/citeproc-pass.txt` (511 tests: nameattr 93, date 77, name 71, disambiguate 36, sort 34, bugreports 27, magic 25, locale 23, …) | `testdata/pass.txt` | hayagriva's list is exact-set (an unlisted pass also fails). We use a ratchet with `-update-pass` (`plan.md` §4) |
 | `tests/local/*.txt` (17 fixtures) | `testdata/hayagriva/` | All CSL-JSON; port directly |
@@ -376,7 +376,7 @@ section only records where each hayagriva test asset ends up.
 | `quick-xml` + `serde` (via citationberg) | CSL/locale XML | `encoding/xml` with custom `UnmarshalXML` |
 | `serde_json` (citationberg `json`) | CSL-JSON | `encoding/json` |
 | `ciborium` | CBOR archive | not needed (`go:embed` XML) |
-| `icu_collator`, `icu_locale` | Sort collation | **Open:** `golang.org/x/text/collate` breaks the "stdlib only" rule. Hugo already depends on `golang.org/x/text`, so the cost to Hugo users is low. Fallback: lowercase plus Unicode-normalised byte compare |
+| `icu_collator`, `icu_locale` | Sort collation | `golang.org/x/text/collate` (decided day 5). It breaks the "stdlib only" rule, but Hugo already requires the same version of `golang.org/x/text`, so Hugo users gain no module |
 | `unicode-segmentation` | Grapheme clusters in initials | Runes plus combining-mark handling (`unicode.Mn`); revisit if tests need full grapheme segmentation |
 | `roman-numerals-rs` | Roman numerals | ~15-line helper |
 | `unscanny` | Parsers | `internal/value/scanner.go` |
@@ -387,11 +387,10 @@ section only records where each hayagriva test asset ends up.
 
 ## 12. Open questions raised by the port map
 
-1. **Collation dependency** (§11): accept `golang.org/x/text/collate` or ship
-   a stdlib approximation for the spike?
-2. **Uncited entries** (§9 #21): should `AddItems` register a bibliography
-   (like citeproc-js `updateItems`), or should only cited items appear,
-   with `Nocite` as an opt-in?
+1. ~~**Collation dependency**~~ (§11): answered on day 5. Use
+   `golang.org/x/text/collate`.
+2. ~~**Uncited entries**~~ (§9 #21): answered on day 5. Only cited items
+   appear, with `Processor.Nocite` as the opt-in, as in Pandoc.
 3. **Faithful vs correct**: for the rows marked High in §9, the port fixes the
    behaviour. That means hayagriva's pass list is a **floor**, not an exact
    target. Fixtures hayagriva fails may pass, and we must check that no

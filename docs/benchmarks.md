@@ -49,3 +49,22 @@ question 8). A site parses its bibliography once per build, so even the
 first version would have been fast enough; the gains that matter more are
 streaming from the reader, line numbers in errors and warnings, and
 explicit handling of duplicate fields and invalid UTF-8.
+
+## Processing a document (day 5)
+
+Apple M1 Pro, Go 1.27.5, darwin/arm64. One run each, with a scratch
+harness that isn't committed (day 6 adds committed benchmarks).
+
+Citing every item of a real Zotero library (2,344 items, not committed)
+once, then rendering all citations and the bibliography as HTML:
+
+| Style | Time |
+|---|---:|
+| `vancouver` | 64 ms |
+| `apa` | 339 ms |
+| `modern-language-association` | 983 ms |
+
+The worst case for disambiguation is many items that render alike: 100
+books by the same eight authors in the same year take 68 ms with APA and
+183 ms with MLA, which adds titles. A Hugo page cites far fewer items, so
+neither is a concern for the spike.
