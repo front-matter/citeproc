@@ -302,7 +302,8 @@ func (c *ctx) nameList(ns []value.Name, opts nameOpts, el *csl.Names) *Node {
 		inverted[i] = inv && !ns[i].IsLiteral()
 		level := 0
 		if c.recording {
-			level = c.state().Given[i]
+			st := c.state()
+			level = max(st.Given[i], st.GivenAll)
 		}
 		rendered[i] = c.name(ns[i], c.expand(opts, level), nameEl, inv)
 		if record && rendered[i] != nil {
@@ -580,10 +581,10 @@ func endsJoining(s string) bool {
 // typographicApostrophes replaces straight apostrophes in a name with ’,
 // as citeproc-js does.
 func typographicApostrophes(n value.Name) value.Name {
-	r := strings.NewReplacer("'", "’")
-	n.Family, n.Given = r.Replace(n.Family), r.Replace(n.Given)
-	n.DroppingParticle, n.NonDroppingParticle = r.Replace(n.DroppingParticle), r.Replace(n.NonDroppingParticle)
-	n.Suffix = r.Replace(n.Suffix)
+	r := func(s string) string { return strings.ReplaceAll(s, "'", "’") }
+	n.Family, n.Given = r(n.Family), r(n.Given)
+	n.DroppingParticle, n.NonDroppingParticle = r(n.DroppingParticle), r(n.NonDroppingParticle)
+	n.Suffix = r(n.Suffix)
 	return n
 }
 

@@ -304,3 +304,99 @@ func FuzzProcessor(f *testing.F) {
 		}
 	})
 }
+
+// benchItems returns n synthetic items of several types. Authors repeat
+// every 37 items and years every 11, so some items need disambiguation.
+func benchItems(tb testing.TB, n int) *citeproc.Items {
+	tb.Helper()
+	families := []string{"Smith", "Müller", "García", "Nguyen", "O'Brien", "van der Berg", "Kowalski", "Øster"}
+	types := []string{"book", "article-journal", "chapter", "webpage", "report"}
+	var b strings.Builder
+	b.WriteString("[")
+	for i := range n {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		a := i % 37
+		var authors []string
+		for j := range 1 + a%4 {
+			authors = append(authors, fmt.Sprintf(`{"family": %q, "given": "Alex %c."}`, families[(a+j)%len(families)], 'A'+rune((a+j)%26)))
+		}
+		fmt.Fprintf(&b, `{"id": "item%d", "type": %q, "title": "Title number %d: a study of things",
+		 "author": [%s], "issued": {"date-parts": [[%d, %d]]},
+		 "container-title": "Journal of Studies", "volume": "%d", "issue": "%d", "page": "%d-%d",
+		 "publisher": "Acme Press", "publisher-place": "Berlin", "DOI": "10.1234/item.%d",
+		 "URL": "https://example.org/item/%d", "accessed": {"date-parts": [[2024, 1, 2]]}}`,
+			i, types[i%len(types)], i, strings.Join(authors, ","), 1990+i%11, 1+i%12,
+			1+i%40, 1+i%4, 10+i, 20+i, i, i)
+	}
+	b.WriteString("]")
+	items, err := citeproc.ParseItems(strings.NewReader(b.String()))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return items
+}
+
+// BenchmarkCitation is a document with one citation of one item, rendered
+// as HTML: the cost of a page with a single citation.
+func BenchmarkCitation(b *testing.B) {
+	items := benchItems(b, 200)
+	for _, name := range []string{"apa", "vancouver", "modern-language-association"} {
+		st, err := citeproc.LoadStyle(citeproc.Styles, name)
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				p, err := citeproc.NewProcessor(st, items, citeproc.Options{})
+				if err != nil {
+					b.Fatal(err)
+				}
+				c, err := p.Cite(citeproc.Citation{Items: []citeproc.CitationItem{{Key: "item7", Locator: "12"}}})
+				if err != nil {
+					b.Fatal(err)
+				}
+				_ = c.Format(citeproc.HTML)
+			}
+		})
+	}
+}
+
+// BenchmarkBibliography200 is a document citing 200 items once each,
+// rendered as HTML: all citations and the bibliography.
+func BenchmarkBibliography200(b *testing.B) {
+	items := benchItems(b, 200)
+	var keys []string
+	for it := range items.All() {
+		keys = append(keys, it.Key())
+	}
+	for _, name := range []string{"apa", "vancouver", "modern-language-association"} {
+		st, err := citeproc.LoadStyle(citeproc.Styles, name)
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				p, err := citeproc.NewProcessor(st, items, citeproc.Options{})
+				if err != nil {
+					b.Fatal(err)
+				}
+				var cs []*citeproc.RenderedCitation
+				for _, k := range keys {
+					c, err := p.Cite(citeproc.Citation{Items: []citeproc.CitationItem{{Key: k}}})
+					if err != nil {
+						b.Fatal(err)
+					}
+					cs = append(cs, c)
+				}
+				for _, c := range cs {
+					_ = c.Format(citeproc.HTML)
+				}
+				_ = p.Bibliography().Format(citeproc.HTML)
+			}
+		})
+	}
+}

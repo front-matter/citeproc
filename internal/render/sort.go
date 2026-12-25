@@ -88,7 +88,7 @@ func (e *Engine) newSorter(s *csl.Sort, bib bool) *sorter {
 		so.dated = make([]bool, len(s.Keys))
 		for i, k := range s.Keys {
 			if k.Macro != "" {
-				so.dated[i] = e.rendersDate(e.Style.Macros[k.Macro], 0)
+				so.dated[i] = e.rendersDate(k.Macro, 0)
 			} else {
 				so.dated[i] = csl.VariableKindOf(k.Variable) == csl.DateVariable
 			}
@@ -97,9 +97,14 @@ func (e *Engine) newSorter(s *csl.Sort, bib bool) *sorter {
 	return so
 }
 
-// rendersDate reports whether macro m contains a cs:date, following the
-// macros it calls.
-func (e *Engine) rendersDate(m *csl.Macro, depth int) bool {
+// rendersDate reports whether the named macro contains a cs:date,
+// following the macros it calls. Results are memoized: APA's sort macros
+// call the same macros many times over.
+func (e *Engine) rendersDate(name string, depth int) bool {
+	if v, ok := e.dateMacros[name]; ok {
+		return v
+	}
+	m := e.Style.Macros[name]
 	if m == nil || depth > maxMacroDepth {
 		return false
 	}
@@ -109,12 +114,16 @@ func (e *Engine) rendersDate(m *csl.Macro, depth int) bool {
 		case *csl.Date:
 			found = true
 		case *csl.Text:
-			if el.Source == csl.TextMacro && e.rendersDate(e.Style.Macros[el.Name], depth+1) {
+			if el.Source == csl.TextMacro && e.rendersDate(el.Name, depth+1) {
 				found = true
 			}
 		}
 		return !found
 	})
+	if e.dateMacros == nil {
+		e.dateMacros = map[string]bool{}
+	}
+	e.dateMacros[name] = found
 	return found
 }
 

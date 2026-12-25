@@ -62,6 +62,9 @@ type ItemState struct {
 	// Given maps a name's position in the first name list to its given
 	// name expansion: 1 for initials, 2 for the full given name.
 	Given map[int]int
+	// GivenAll, if above 0, expands every name to at least that level
+	// (used to try out expansions without building a map).
+	GivenAll int
 	// Disambiguate makes disambiguate="true" conditions true.
 	Disambiguate bool
 	// YearSuffix is the item's year-suffix, 1 for "a"; 0 for none.
@@ -89,6 +92,8 @@ type Engine struct {
 	once     sync.Once
 	implicit bool // the style never renders year-suffix itself
 	numeric  bool // the style renders citation-number
+
+	dateMacros map[string]bool // memo of rendersDate
 }
 
 // implicitYearSuffix reports whether year-suffixes are appended to the

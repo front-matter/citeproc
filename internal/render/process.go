@@ -414,34 +414,56 @@ func (e *Engine) globalGivenNames(cites []*Cite, rule csl.GivennameRule) {
 		key   string
 		texts [3]string
 	}
-	var occs []*occ
-	for _, c := range cites {
+	// render records the names of c with all given names at level.
+	render := func(c *Cite, level int, mine []*occ) []*occ {
 		saved := c.State.Given
-		var mine []*occ
-		for level := 0; level <= 2; level++ {
-			c.State.Given = map[int]int{}
-			for i := 0; i < 64; i++ {
-				c.State.Given[i] = level
+		c.State.Given, c.State.GivenAll = nil, level
+		_, x := e.citeText(c)
+		c.State.Given, c.State.GivenAll = saved, 0
+		k := 0
+		for _, r := range x.nameRecs {
+			if primary && r.index > 0 {
+				continue
 			}
-			_, x := e.citeText(c)
-			for k, r := range x.nameRecs {
-				if primary && r.index > 0 {
-					continue
-				}
-				if level == 0 {
-					mine = append(mine, &occ{cite: c, idx: r.index, key: personKey(r.name)})
-				}
-				if k < len(mine) {
-					mine[k].texts[level] = Plain(r.node)
-				}
+			if level == 0 {
+				mine = append(mine, &occ{cite: c, idx: r.index, key: personKey(r.name)})
 			}
+			if k < len(mine) {
+				mine[k].texts[level] = Plain(r.node)
+			}
+			k++
 		}
-		c.State.Given = saved
+		return mine
+	}
+	var occs []*occ
+	byCite := map[*Cite][]*occ{}
+	for _, c := range cites {
+		mine := render(c, 0, nil)
+		byCite[c] = mine
 		occs = append(occs, mine...)
 	}
 	byText := map[string][]*occ{}
 	for _, o := range occs {
 		byText[o.texts[0]] = append(byText[o.texts[0]], o)
+	}
+	// Only cites with a name that clashes with another person's need the
+	// expanded renderings.
+	contested := map[*Cite]bool{}
+	for _, group := range byText {
+		for _, o := range group[1:] {
+			if o.key != group[0].key {
+				for _, p := range group {
+					contested[p.cite] = true
+				}
+				break
+			}
+		}
+	}
+	for _, c := range cites {
+		if contested[c] {
+			render(c, 1, byCite[c])
+			render(c, 2, byCite[c])
+		}
 	}
 	for _, group := range byText {
 		for _, o := range group {
@@ -472,9 +494,13 @@ func (e *Engine) globalGivenNames(cites []*Cite, rule csl.GivennameRule) {
 // personKey identifies a person: "J. J. Doe" and "J.J. Doe" are the same
 // person.
 func personKey(n value.Name) string {
-	given := strings.NewReplacer(" ", "", ".", "").Replace(n.Given)
+	given := initialsFolder.Replace(n.Given)
 	return strings.Join([]string{n.Family, given, n.NonDroppingParticle, n.DroppingParticle, n.Suffix, n.Literal}, "\x00")
 }
+
+// initialsFolder removes spaces and periods, so "J. J." and "J.J." are one
+// person.
+var initialsFolder = strings.NewReplacer(" ", "", ".", "")
 
 // renderedCite is one cite of a citation, rendered.
 type renderedCite struct {
