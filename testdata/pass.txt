@@ -19,6 +19,8 @@ apa/article-journal-citation
 apa/book-bibliography
 apa/book-citation
 apa/cite-affixes-citation
+apa/de-DE-bibliography
+apa/de-DE-citation
 apa/et-al-bibliography
 apa/et-al-citation
 apa/post-weblog-bibliography

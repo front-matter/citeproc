@@ -75,7 +75,7 @@ func renderFixture(f *Fixture) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("input: %w", err)
 	}
-	opts := citeproc.Options{LinkURLs: f.LinkURLs}
+	opts := citeproc.Options{LinkURLs: f.LinkURLs, Locale: f.Locale}
 	if dir := os.Getenv("CITEPROC_CSL_LOCALES"); dir != "" {
 		// Fixtures in other languages need the full set of locales.
 		opts.Locales = os.DirFS(dir)

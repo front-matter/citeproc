@@ -38,6 +38,10 @@ A sample.
 >>===== VERSION =====>>
 1.0
 <<===== VERSION =====<<
+
+>>===== LOCALE =====>>
+de-DE
+<<===== LOCALE =====<<
 `
 
 func TestParse(t *testing.T) {
@@ -45,8 +49,8 @@ func TestParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Mode != Citation || f.Description != "A sample." {
-		t.Errorf("Mode = %q, Description = %q", f.Mode, f.Description)
+	if f.Mode != Citation || f.Description != "A sample." || f.Locale != "de-DE" {
+		t.Errorf("Mode = %q, Description = %q, Locale = %q", f.Mode, f.Description, f.Locale)
 	}
 	if got := f.Expected(); got != "Doe & Roe (2000)" {
 		t.Errorf("Expected() = %q", got)

@@ -100,7 +100,7 @@ at the start of a note (citeproc-js capitalizes it, as the suite expects).
 | `apa-subset.txt` | The 263 fixtures whose CSL uses only features that `styles/apa.csl` uses |
 | `apa-target.txt` | The 179 fixtures in both lists: the denominator of the day-6 target (pass at least 80%) |
 | `pass.txt` | The ratchet (`plan.md` §4): fixtures that must keep passing. A listed fixture that fails, or can't be found, fails `TestSuite` or `TestLocal`. `go test ./internal/testsuite -update-pass` adds newly passing fixtures (with `CITEPROC_TEST_SUITE` set to include the suite). Fixtures from `hayagriva/` are listed as `hayagriva/<name>`, because three of their names also exist in the suite |
-| `apa/` | Our APA 7 goldens, in the test-suite format; the CSL section names an embedded style (`apa`) instead of including it |
+| `apa/` | Our APA 7 goldens, in the test-suite format; the CSL section names an embedded style (`apa`) instead of including it, and an optional `LOCALE` section (our extension) sets the output locale, e.g. `de-DE` |
 | `hayagriva/` | The 17 fixtures of hayagriva's `tests/local`, vendored under its MIT licence (see `hayagriva/README.md`) |
 | `items/zotero-builtin.json`, `items/zotero-bbt.json` | Synthetic CSL-JSON for two items as Zotero's built-in export and Better BibTeX write them (Extra-field notes, `journalAbbreviation`, string date parts, an attachment without a key). `TestZoteroBuiltinMatchesBBT` checks that both decode to the same items. Real exports are compared by `TestZoteroExports` when `CITEPROC_ZOTERO_EXPORT` and `CITEPROC_BBT_EXPORT` are set; they are never committed |
 

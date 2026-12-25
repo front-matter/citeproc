@@ -63,7 +63,11 @@ type Fixture struct {
 	// processCitationCluster calls, in order.
 	Clusters []Cluster
 	// LinkURLs renders with citeproc.Options.LinkURLs.
-	LinkURLs   bool
+	LinkURLs bool
+	// Locale is the output locale from the optional LOCALE section, our
+	// own extension used by the APA goldens; empty means the style's
+	// default locale.
+	Locale     string
 	BibEntries []byte
 	BibSection []byte
 }
@@ -114,6 +118,7 @@ func Parse(name string, data []byte) (*Fixture, error) {
 		return nil, fmt.Errorf("%s: unknown mode %q", name, m)
 	}
 	f.Description = strings.TrimSpace(sections["DESCRIPTION"])
+	f.Locale = strings.TrimSpace(sections["LOCALE"])
 	f.Result = strings.NewReplacer("&#38;", "&", "\r\n", "\n").Replace(sections["RESULT"])
 	f.CSL = []byte(sections["CSL"])
 	f.Input = []byte(sections["INPUT"])

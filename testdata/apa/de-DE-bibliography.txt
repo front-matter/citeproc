@@ -1,0 +1,308 @@
+>>===== MODE =====>>
+bibliography
+<<===== MODE =====<<
+
+>>===== DESCRIPTION =====>>
+APA 7 in German (de-DE), checked against the Scribbr and Uni Siegen guides
+to the German APA 7 rules. Matching: Hrsg., S., Aufl., Bd., Übers., German
+titles keep their case, an English periodical title (language "en") is
+title-cased, "von Bergen" sorts under V. Differences that come from
+styles/apa.csl or the de-DE locale, not the processor: the comma before
+"&" (German guides omit it), "2021, Mai 4" (guides: "2021, 4. Mai"),
+"o. J." (Scribbr: "o. D."), "Abgerufen 15. März 2023, von" (Scribbr:
+"Abgerufen am"), "Ursprünglich erschienen" (Scribbr: "Originalquelle
+veröffentlicht"). citeproc-js renders the same style data the same way.
+<<===== DESCRIPTION =====<<
+
+>>===== LOCALE =====>>
+de-DE
+<<===== LOCALE =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">Becker, G., Hoffmann, H., &#38; Schulz, I. (2020). Lernen im Schlaf. <i>Psychologische Rundschau</i>, <i>70</i>, 1–12.</div>
+  <div class="csl-entry">Fischer, D. (2018). Gruppenprozesse. In B. Schmidt (Hrsg.), <i>Handbuch der Sozialpsychologie</i> (S. 45–67). Springer.</div>
+  <div class="csl-entry">Freud, S. (2010). <i>Die Traumdeutung</i> (A. Brill, Übers.). Fischer. (Ursprünglich erschienen 1900)</div>
+  <div class="csl-entry">Koch, J. (2021, Mai 4). Die Stadt wächst. <i>Süddeutsche Zeitung</i>, 12.</div>
+  <div class="csl-entry">Meyer, E., &#38; Wagner, F. (2019). Arbeitsgedächtnis und Aufmerksamkeit. <i>Zeitschrift für Psychologie</i>, <i>227</i>(3), 201–210. https://doi.org/10.1027/2151-2604/a000378</div>
+  <div class="csl-entry">Müller, A. (2019). <i>Einführung in die Psychologie</i> (2. Aufl.). Hogrefe.</div>
+  <div class="csl-entry">Richter, L. (2017). <i>Motivation im Studium</i> [Dissertation]. Universität Heidelberg.</div>
+  <div class="csl-entry">Schmidt, B., &#38; Weber, C. (Hrsg.). (2018). <i>Handbuch der Sozialpsychologie</i> (Bd. 2). Springer.</div>
+  <div class="csl-entry">Smith, J. (2020). Sleep and memory: A review. <i>Journal of Applied Psychology</i>, <i>105</i>(2), 100–120.</div>
+  <div class="csl-entry">Statistisches Bundesamt. (o. J.). <i>Bevölkerung nach Altersgruppen</i>. Abgerufen 15. März 2023, von https://www.destatis.de/bevoelkerung</div>
+  <div class="csl-entry">von Bergen, F. (2016). <i>Wege der Erziehung</i>. Beltz.</div>
+</div>
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "buch",
+    "type": "book",
+    "author": [
+      {
+        "family": "Müller",
+        "given": "Anna"
+      }
+    ],
+    "title": "Einführung in die Psychologie",
+    "edition": "2",
+    "publisher": "Hogrefe",
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hrsg",
+    "type": "book",
+    "editor": [
+      {
+        "family": "Schmidt",
+        "given": "Bernd"
+      },
+      {
+        "family": "Weber",
+        "given": "Clara"
+      }
+    ],
+    "title": "Handbuch der Sozialpsychologie",
+    "publisher": "Springer",
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "volume": "2"
+  },
+  {
+    "id": "kapitel",
+    "type": "chapter",
+    "author": [
+      {
+        "family": "Fischer",
+        "given": "Dieter"
+      }
+    ],
+    "editor": [
+      {
+        "family": "Schmidt",
+        "given": "Bernd"
+      }
+    ],
+    "title": "Gruppenprozesse",
+    "container-title": "Handbuch der Sozialpsychologie",
+    "page": "45-67",
+    "publisher": "Springer",
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    }
+  },
+  {
+    "id": "artikel",
+    "type": "article-journal",
+    "author": [
+      {
+        "family": "Meyer",
+        "given": "Eva"
+      },
+      {
+        "family": "Wagner",
+        "given": "Frank"
+      }
+    ],
+    "title": "Arbeitsgedächtnis und Aufmerksamkeit",
+    "container-title": "Zeitschrift für Psychologie",
+    "volume": "227",
+    "issue": "3",
+    "page": "201-210",
+    "DOI": "10.1027/2151-2604/a000378",
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    }
+  },
+  {
+    "id": "drei",
+    "type": "article-journal",
+    "author": [
+      {
+        "family": "Becker",
+        "given": "Gina"
+      },
+      {
+        "family": "Hoffmann",
+        "given": "Hans"
+      },
+      {
+        "family": "Schulz",
+        "given": "Ina"
+      }
+    ],
+    "title": "Lernen im Schlaf",
+    "container-title": "Psychologische Rundschau",
+    "volume": "70",
+    "page": "1-12",
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    }
+  },
+  {
+    "id": "web",
+    "type": "webpage",
+    "author": [
+      {
+        "literal": "Statistisches Bundesamt"
+      }
+    ],
+    "title": "Bevölkerung nach Altersgruppen",
+    "URL": "https://www.destatis.de/bevoelkerung",
+    "accessed": {
+      "date-parts": [
+        [
+          2023,
+          3,
+          15
+        ]
+      ]
+    }
+  },
+  {
+    "id": "zeitung",
+    "type": "article-newspaper",
+    "author": [
+      {
+        "family": "Koch",
+        "given": "Jan"
+      }
+    ],
+    "title": "Die Stadt wächst",
+    "container-title": "Süddeutsche Zeitung",
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          5,
+          4
+        ]
+      ]
+    },
+    "page": "12"
+  },
+  {
+    "id": "diss",
+    "type": "thesis",
+    "genre": "Dissertation",
+    "author": [
+      {
+        "family": "Richter",
+        "given": "Lena"
+      }
+    ],
+    "title": "Motivation im Studium",
+    "publisher": "Universität Heidelberg",
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    }
+  },
+  {
+    "id": "uebers",
+    "type": "book",
+    "author": [
+      {
+        "family": "Freud",
+        "given": "Sigmund"
+      }
+    ],
+    "translator": [
+      {
+        "family": "Brill",
+        "given": "Abraham"
+      }
+    ],
+    "title": "Die Traumdeutung",
+    "publisher": "Fischer",
+    "issued": {
+      "date-parts": [
+        [
+          2010
+        ]
+      ]
+    },
+    "original-date": {
+      "date-parts": [
+        [
+          1900
+        ]
+      ]
+    }
+  },
+  {
+    "id": "englisch",
+    "type": "article-journal",
+    "language": "en",
+    "author": [
+      {
+        "family": "Smith",
+        "given": "John"
+      }
+    ],
+    "title": "Sleep and memory: A review",
+    "container-title": "journal of applied psychology",
+    "volume": "105",
+    "issue": "2",
+    "page": "100-120",
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    }
+  },
+  {
+    "id": "vonbergen",
+    "type": "book",
+    "author": [
+      {
+        "family": "Bergen",
+        "given": "Frank",
+        "non-dropping-particle": "von"
+      }
+    ],
+    "title": "Wege der Erziehung",
+    "publisher": "Beltz",
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    }
+  }
+]
+<<===== INPUT =====<<
