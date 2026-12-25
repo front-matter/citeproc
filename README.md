@@ -26,6 +26,8 @@ fmt.Println(c.Format(citeproc.HTML))                      // (Doe, 2020, p. 12)
 fmt.Println(proc.Bibliography().Format(citeproc.HTML))    // <div class="csl-bib-body">…
 ```
 
+In-text citations such as "Doe (2020, p. 12)" set `Narrative: true` on the `Citation`. `proc.ParseLocator("pp. 3-5, emphasis added")` splits a Pandoc-style locator into the label, locator and suffix, using the locale's terms. `Options.CiteLink` links each cite in HTML output to its bibliography entry, for example `func(key string) string { return "#ref-" + key }`. Unknown keys don't fail a citation: they are left out and listed in `c.Missing`.
+
 Items are looked up by `citation-key`, then `id`. Only cited items appear in the bibliography; add others with `proc.Nocite(keys...)`, or `proc.Nocite("*")` for all. A `Style` and an `Items` set are safe to share between goroutines; a `Processor` is not.
 
 ### Command line

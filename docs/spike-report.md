@@ -150,7 +150,10 @@ These worked as designed:
 - `Bibliography.Entries` with their keys, used for anchors;
 - `Bibliography.Meta`, used for a hanging-indent class.
 
-These need changes:
+These needed changes. All four were made at the start of v0.2
+(`Citation.Narrative`, `Options.CiteLink`, `RenderedCitation.Missing` and
+`Processor.ParseLocator`), and the proof-of-concept now uses them; it is
+down to about 300 lines:
 
 1. **Narrative citations need a composite mode.** "Doe (2020)" takes two
    `Cite` calls today, one author-only and one suppress-author. Those count

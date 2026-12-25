@@ -49,7 +49,9 @@ func (e *Extension) Extend(m goldmark.Markdown) {
 type Cite struct {
 	Key            string
 	Prefix, Suffix string
-	Locator, Label string
+	// Locator is the raw text after the key's comma, such as "p. 12,
+	// emphasis added"; the transformer splits it with the locale's terms.
+	Locator        string
 	SuppressAuthor bool
 }
 
@@ -62,8 +64,7 @@ type Citation struct {
 	Cites     []Cite
 	Narrative bool // @key: "Doe (2020)"
 	// Set by the transformer.
-	rendered []*citeproc.RenderedCitation
-	unknown  []string
+	rendered *citeproc.RenderedCitation
 }
 
 // Kind implements ast.Node.
@@ -129,8 +130,7 @@ func (p *citationParser) narrative(block text.Reader, line []byte) ast.Node {
 	rest := line[advance:]
 	if len(rest) > 1 && rest[0] == ' ' && rest[1] == '[' && !strings.Contains(string(rest[1:]), "@") {
 		if end := strings.IndexByte(string(rest), ']'); end > 0 {
-			c := &n.Cites[0]
-			c.Locator, c.Label, c.Suffix = parseLocator(string(rest[2:end]))
+			n.Cites[0].Locator = string(rest[2:end])
 			advance += end + 1
 		}
 	}
@@ -180,39 +180,11 @@ func parseCite(s string) (Cite, bool) {
 	c.Key = m[1]
 	rest := strings.TrimSpace(s[at+len(m[0]):])
 	if after, ok := strings.CutPrefix(rest, ","); ok {
-		c.Locator, c.Label, c.Suffix = parseLocator(strings.TrimSpace(after))
+		c.Locator = strings.TrimSpace(after)
 	} else if rest != "" {
 		c.Suffix = " " + rest
 	}
 	return c, true
-}
-
-// locatorTerms maps English locator abbreviations to CSL locator labels.
-// The real extension would read them from the locale's terms.
-var locatorTerms = map[string]string{
-	"p.": "page", "pp.": "page", "page": "page", "pages": "page",
-	"chap.": "chapter", "chapter": "chapter", "sec.": "section", "§": "section",
-	"fig.": "figure", "vol.": "volume", "para.": "paragraph", "n.": "note",
-}
-
-// parseLocator splits "p. 12, emphasis added" into the locator "12", the
-// label "page" and the suffix ", emphasis added". A bare number is a page;
-// anything else is a suffix.
-func parseLocator(s string) (locator, label, suffix string) {
-	head, tail, _ := strings.Cut(s, ",")
-	head = strings.TrimSpace(head)
-	if tail != "" {
-		suffix = "," + tail
-	}
-	if word, num, ok := strings.Cut(head, " "); ok {
-		if l, known := locatorTerms[strings.ToLower(word)]; known {
-			return strings.TrimSpace(num), l, suffix
-		}
-	}
-	if head != "" && strings.ContainsAny(head[:1], "0123456789") {
-		return head, "page", suffix
-	}
-	return "", "", ", " + s
 }
 
 // transformer registers the document's citations with a new Processor,
@@ -222,7 +194,10 @@ func parseLocator(s string) (locator, label, suffix string) {
 type transformer struct{ e *Extension }
 
 func (t *transformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
-	p, err := citeproc.NewProcessor(t.e.Style, t.e.Items, citeproc.Options{Locale: t.e.Locale})
+	p, err := citeproc.NewProcessor(t.e.Style, t.e.Items, citeproc.Options{
+		Locale:   t.e.Locale,
+		CiteLink: func(key string) string { return "#ref-" + key },
+	})
 	if err != nil {
 		t.warn(err.Error())
 		return
@@ -235,44 +210,27 @@ func (t *transformer) Transform(doc *ast.Document, reader text.Reader, pc parser
 			return ast.WalkContinue, nil
 		}
 		found = true
-		var items []citeproc.CitationItem
-		for _, c := range n.Cites {
-			if _, err := t.e.Items.Lookup(c.Key); err != nil {
-				n.unknown = append(n.unknown, c.Key)
-				t.warn(err.Error())
-				continue
+		c := citeproc.Citation{Narrative: n.Narrative}
+		for _, ct := range n.Cites {
+			it := citeproc.CitationItem{
+				Key: ct.Key, Prefix: ct.Prefix, Suffix: ct.Suffix, SuppressAuthor: ct.SuppressAuthor,
 			}
-			items = append(items, citeproc.CitationItem{
-				Key: c.Key, Locator: c.Locator, Label: c.Label,
-				Prefix: c.Prefix, Suffix: c.Suffix, SuppressAuthor: c.SuppressAuthor,
-			})
-		}
-		if len(items) == 0 {
-			return ast.WalkContinue, nil
-		}
-		if n.Narrative {
-			// "Doe (2020)" is two citations: the author, then the rest.
-			// citeproc has no composite mode, so this counts as two
-			// citations for positions (see the spike report).
-			author := items[0]
-			author.AuthorOnly, author.Locator, author.Label, author.Suffix = true, "", "", ""
-			rest := items[0]
-			rest.SuppressAuthor = true
-			a, err1 := p.Cite(citeproc.Citation{Items: []citeproc.CitationItem{author}})
-			r, err2 := p.Cite(citeproc.Citation{Items: []citeproc.CitationItem{rest}})
-			if err1 != nil || err2 != nil {
-				t.warn(fmt.Sprint(err1, err2))
-				return ast.WalkContinue, nil
+			if ct.Locator != "" {
+				var suffix string
+				it.Label, it.Locator, suffix = p.ParseLocator(ct.Locator)
+				it.Suffix = suffix + it.Suffix
 			}
-			n.rendered = []*citeproc.RenderedCitation{a, r}
-			return ast.WalkContinue, nil
+			c.Items = append(c.Items, it)
 		}
-		r, err := p.Cite(citeproc.Citation{Items: items})
+		r, err := p.Cite(c)
 		if err != nil {
 			t.warn(err.Error())
 			return ast.WalkContinue, nil
 		}
-		n.rendered = []*citeproc.RenderedCitation{r}
+		for _, k := range r.Missing {
+			t.warn(fmt.Sprintf("no item with key %q", k))
+		}
+		n.rendered = r
 		return ast.WalkContinue, nil
 	})
 	if found {
@@ -293,8 +251,9 @@ func (r *nodeRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(KindBibliography, r.bibliography)
 }
 
-// citation writes Pandoc's markup: <span class="citation" data-cites="…">,
-// linked to the first cited entry.
+// citation writes Pandoc's markup: <span class="citation" data-cites="…">.
+// Each known cite links to its entry (Options.CiteLink); unknown keys are
+// shown in bold with a question mark, as Pandoc does.
 func (r *nodeRenderer) citation(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if !entering {
 		return ast.WalkContinue, nil
@@ -306,37 +265,15 @@ func (r *nodeRenderer) citation(w util.BufWriter, source []byte, node ast.Node, 
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, `<span class="citation" data-cites="%s">`, html.EscapeString(strings.Join(keys, " ")))
-	for _, k := range n.unknown {
-		fmt.Fprintf(&b, "<strong>%s?</strong>", html.EscapeString(k))
-	}
-	if len(n.rendered) > 0 {
-		fmt.Fprintf(&b, `<a href="#ref-%s" role="doc-biblioref">`, html.EscapeString(firstKnown(n)))
-		for i, rc := range n.rendered {
-			if i > 0 {
-				b.WriteString(" ")
-			}
-			b.WriteString(rc.Format(citeproc.HTML))
+	if n.rendered != nil {
+		for _, k := range n.rendered.Missing {
+			fmt.Fprintf(&b, "<strong>%s?</strong>", html.EscapeString(k))
 		}
-		b.WriteString("</a>")
+		b.WriteString(n.rendered.Format(citeproc.HTML))
 	}
 	b.WriteString("</span>")
 	_, err := w.WriteString(b.String())
 	return ast.WalkContinue, err
-}
-
-func firstKnown(n *Citation) string {
-	for _, c := range n.Cites {
-		known := true
-		for _, u := range n.unknown {
-			if u == c.Key {
-				known = false
-			}
-		}
-		if known {
-			return c.Key
-		}
-	}
-	return ""
 }
 
 // bibliography writes Pandoc's markup: <div id="refs" class="references

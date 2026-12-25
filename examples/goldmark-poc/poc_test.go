@@ -48,22 +48,25 @@ func TestCitations(t *testing.T) {
 		name, md, want string
 	}{
 		{"parenthetical", "Text [@roe1999].",
-			`<p>Text <span class="citation" data-cites="roe1999"><a href="#ref-roe1999" role="doc-biblioref">(Roe, 1999)</a></span>.</p>`},
-		// APA sorts the cites; the link can only go to one entry, because
-		// citeproc renders a citation as a whole (see the spike report).
+			`<p>Text <span class="citation" data-cites="roe1999">(<a href="#ref-roe1999" role="doc-biblioref">Roe, 1999</a>)</span>.</p>`},
+		// APA sorts the cites; each cite links to its own entry.
 		{"two items with locator and prefix", "Text [see @roe1999, p. 3; @doe2020a].",
-			`<p>Text <span class="citation" data-cites="roe1999 doe2020a"><a href="#ref-roe1999" role="doc-biblioref">(Doe, 2020; see Roe, 1999, p. 3)</a></span>.</p>`},
+			`<p>Text <span class="citation" data-cites="roe1999 doe2020a">(<a href="#ref-doe2020a" role="doc-biblioref">Doe, 2020</a>; see <a href="#ref-roe1999" role="doc-biblioref">Roe, 1999, p. 3</a>)</span>.</p>`},
 		{"suppress author", "Roe says [-@roe1999].",
-			`<p>Roe says <span class="citation" data-cites="roe1999"><a href="#ref-roe1999" role="doc-biblioref">(1999)</a></span>.</p>`},
+			`<p>Roe says <span class="citation" data-cites="roe1999">(<a href="#ref-roe1999" role="doc-biblioref">1999</a>)</span>.</p>`},
 		{"narrative with locator", "As @roe1999 [p. 33] shows.",
-			`<p>As <span class="citation" data-cites="roe1999"><a href="#ref-roe1999" role="doc-biblioref">Roe (1999, p. 33)</a></span> shows.</p>`},
+			`<p>As <span class="citation" data-cites="roe1999"><a href="#ref-roe1999" role="doc-biblioref">Roe</a> (<a href="#ref-roe1999" role="doc-biblioref">1999, p. 33</a>)</span> shows.</p>`},
 		{"year suffixes across the document", "First [@doe2020a], then [@doe2020b].",
-			`<p>First <span class="citation" data-cites="doe2020a"><a href="#ref-doe2020a" role="doc-biblioref">(Doe, 2020a)</a></span>, then <span class="citation" data-cites="doe2020b"><a href="#ref-doe2020b" role="doc-biblioref">(Doe, 2020b)</a></span>.</p>`},
+			`<p>First <span class="citation" data-cites="doe2020a">(<a href="#ref-doe2020a" role="doc-biblioref">Doe, 2020a</a>)</span>, then <span class="citation" data-cites="doe2020b">(<a href="#ref-doe2020b" role="doc-biblioref">Doe, 2020b</a>)</span>.</p>`},
 		{"email is not a citation", "Write to me@example.org.",
 			`<p>Write to <a href="mailto:me@example.org">me@example.org</a>.</p>`},
 		{"link is not a citation", "A [@roe1999](https://example.org) link.",
 			`<p>A <a href="https://example.org">@roe1999</a> link.</p>`},
 		{"cross-reference is not a citation", "See @fig-1.", `<p>See @fig-1.</p>`},
+		{"unknown and known key", "Text [@nope; @roe1999, chap. 2].",
+			`<p>Text <span class="citation" data-cites="nope roe1999"><strong>nope?</strong>(<a href="#ref-roe1999" role="doc-biblioref">Roe, 1999, Chapter 2</a>)</span>.</p>`},
+		{"locator with suffix", "Text [@roe1999, pp. 3-5, emphasis added].",
+			`<p>Text <span class="citation" data-cites="roe1999">(<a href="#ref-roe1999" role="doc-biblioref">Roe, 1999, pp. 3–5</a>, emphasis added)</span>.</p>`},
 		{"unknown key", "Text [@nope].",
 			`<p>Text <span class="citation" data-cites="nope"><strong>nope?</strong></span>.</p>`},
 	}
