@@ -35,11 +35,13 @@ to stderr.
 
 Without --cite, every item is listed in the bibliography. With --cite, only
 the cited items are, unless --all is given. Each --cite is one citation, a
-";"-separated list of cites "key" or "key, locator" (a page number).
+";"-separated list of cites "key" or "key, locator". A locator may start
+with a label in the output locale ("chap. 3", "Kap. 3"); without one it is
+a page. Text after the locator, such as ", emphasis added", is the suffix.
 
 Exit codes: 0 on success, 1 on errors, 2 on invalid arguments.`,
 		Example: `  citeproc render --style apa refs.json
-  citeproc render --cite "doe2020, 12" --cite "doe2020; roe1999" --format text refs.json
+  citeproc render --cite "doe2020, 12" --cite "doe2020, chap. 3; roe1999" --format text refs.json
   citeproc render --style my-style.csl --locale de-DE --output json refs.json`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.ExactArgs(1)(cmd, args); err != nil {

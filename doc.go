@@ -1,17 +1,39 @@
 // Package citeproc is a Citation Style Language (CSL) 1.0.2 processor.
 //
-// It renders citations and bibliographies from CSL-JSON items using CSL
-// styles and locales. The design ports the architecture and algorithms of
-// the Rust crate hayagriva (https://github.com/typst/hayagriva); see
-// docs/port-map.md for how hayagriva modules map to packages in this module.
+// It renders citations and bibliographies from CSL-JSON items, as exported
+// by Zotero or Better BibTeX, with CSL styles and locales. Output is
+// citeproc-js-compatible HTML or plain text. The design ports the Rust crate
+// hayagriva (https://github.com/typst/hayagriva); where hayagriva and
+// citeproc-js differ, citeproc follows citeproc-js, as recorded by the CSL
+// test suite.
 //
-// Load a style with LoadStyle (or ParseStyle) and items with ParseItems,
-// then create one Processor per document. Register the document's
-// citations in order with Processor.Cite; their output, and the
-// Bibliography, are computed when first read, because disambiguation,
-// year-suffixes and numbering depend on every citation. The bibliography
+// # Usage
+//
+// Load a style with LoadStyle (from Styles or any fs.FS) or ParseStyle, and
+// items with ParseItems. Both can be shared between goroutines. Then create
+// one Processor per document and register the document's citations in
+// order with Processor.Cite:
+//
+//	style, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
+//	items, err := citeproc.ParseItems(file)
+//	proc, err := citeproc.NewProcessor(style, items, citeproc.Options{})
+//	c, err := proc.Cite(citeproc.Citation{Items: []citeproc.CitationItem{
+//		{Key: "doe2020", Locator: "12"},
+//	}})
+//	fmt.Println(c.Format(citeproc.HTML))                   // (Doe, 2020, p. 12)
+//	fmt.Println(proc.Bibliography().Format(citeproc.HTML)) // <div class="csl-bib-body">…
+//
+// The output of a citation, and the Bibliography, are computed when first
+// read, because disambiguation, year-suffixes, positions ("ibid") and
+// numbering depend on every citation in the document. The bibliography
 // lists the cited items, plus those added with Processor.Nocite ("*" adds
-// all). Output is citeproc-js-compatible HTML or plain text.
+// all). Unknown keys don't fail a citation; they are listed in
+// RenderedCitation.Missing.
 //
-// Sorting uses locale-aware collation from golang.org/x/text/collate.
+// # Styles and locales
+//
+// Styles returns the embedded styles (apa, modern-language-association,
+// vancouver) and Locales the embedded locales (en-US, de-DE, es-ES). Pass
+// other locale files in Options.Locales. Sorting uses locale-aware
+// collation from golang.org/x/text/collate.
 package citeproc
