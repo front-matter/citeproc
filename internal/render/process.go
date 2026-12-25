@@ -14,6 +14,9 @@ import (
 type CitationInput struct {
 	Cites      []Cite
 	NoteNumber int
+	// Narrative renders the first cite's author in running text, then the
+	// rest of the citation without it: "Doe (2020, p. 33)".
+	Narrative bool
 }
 
 // BibItem is a rendered bibliography entry.
@@ -48,11 +51,15 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 	}
 	cs := e.newSorter(e.Style.Citation.Sort, false)
 	sorted := make([][]*Cite, len(citations))
+	narrative := make([]*Cite, len(citations))
 	for i, ci := range citations {
 		for _, in := range ci.Cites {
 			c := in
 			c.CitationNumber = tentative[c.Item.ID()]
 			sorted[i] = append(sorted[i], &c)
+		}
+		if ci.Narrative && len(sorted[i]) > 0 {
+			narrative[i] = sorted[i][0] // stays first, whatever the sort
 		}
 		cs.sortCites(sorted[i])
 	}
@@ -104,6 +111,10 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 
 	res := &Result{}
 	for _, cites := range cits {
+		if n := narrative[len(res.Citations)]; n != nil {
+			res.Citations = append(res.Citations, e.renderNarrative(n, cites))
+			continue
+		}
 		res.Citations = append(res.Citations, e.renderCitation(cites))
 	}
 	if e.Style.Bibliography != nil {
@@ -502,6 +513,19 @@ func personKey(n value.Name) string {
 // person.
 var initialsFolder = strings.NewReplacer(" ", "", ".", "")
 
+// fallbackAuthor renders the author of an author-only cite when the
+// style's citation layout has no names: short form, "and", et al. after
+// one name from three, with editor and translator as substitutes.
+var fallbackAuthor = func() *csl.Names {
+	three, one := 3, 1
+	name := &csl.Name{Options: csl.NameOptions{Form: csl.NameShort, And: csl.AndText, EtAlMin: &three, EtAlUseFirst: &one}}
+	return &csl.Names{
+		Variables:  []string{"author"},
+		Name:       name,
+		Substitute: &csl.Substitute{Children: []csl.Element{&csl.Names{Variables: []string{"editor"}}, &csl.Names{Variables: []string{"translator"}}}},
+	}
+}()
+
 // renderedCite is one cite of a citation, rendered.
 type renderedCite struct {
 	cite  *Cite
@@ -514,6 +538,13 @@ func (e *Engine) renderCite(c *Cite) renderedCite {
 	out := x.elements(e.Style.Citation.Layout.Children, "")
 	if c.AuthorOnly {
 		out = x.firstNames
+		if out.empty() {
+			// The citation layout has no names (numeric styles):
+			// render the author in a default short form, as hayagriva's
+			// author fallback and Pandoc do ("Smith et al. (1)").
+			y := e.newCtx(c.Item, c, false)
+			out = y.elements([]csl.Element{fallbackAuthor}, "")
+		}
 	}
 	if out.empty() {
 		// citeproc-js's placeholder for a cite that renders nothing.
@@ -665,6 +696,30 @@ func (e *Engine) collapseNames(cites []*Cite) *Node {
 		}
 	}
 	return seq(out...)
+}
+
+// renderNarrative renders a narrative citation: the author of first, a
+// space, and the citation of cites with first's author suppressed.
+func (e *Engine) renderNarrative(first *Cite, cites []*Cite) *Node {
+	author := *first
+	author.AuthorOnly, author.SuppressAuthor = true, false
+	author.Locator, author.Label, author.Prefix, author.Suffix = "", "", "", ""
+	rest := *first
+	rest.SuppressAuthor, rest.AuthorOnly = true, false
+	others := []*Cite{&rest}
+	for _, c := range cites {
+		if c != first {
+			others = append(others, c)
+		}
+	}
+	a := e.renderCitation([]*Cite{&author})
+	r := e.renderCitation(others)
+	if r.empty() || Plain(r) == "" {
+		return a
+	}
+	out := seq(a, leaf(" "), r)
+	tidy(out, e.Locale.PunctuationInQuote())
+	return out
 }
 
 // authorOnly reports whether every cite is author-only.

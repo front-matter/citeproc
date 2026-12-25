@@ -55,6 +55,12 @@ type CitationItem struct {
 // Citation is one citation: one or more cited items.
 type Citation struct {
 	Items []CitationItem
+	// Narrative makes an in-text citation: the first item's author in
+	// running text, then the rest of the citation without it, "Doe (2020,
+	// p. 33)" (Pandoc's "@doe2020 [p. 33]"). It counts as one citation
+	// for positions, unlike separate AuthorOnly and SuppressAuthor
+	// citations.
+	Narrative bool
 	// NoteNumber is the footnote holding the citation, for note styles;
 	// 0 for in-text citations.
 	NoteNumber int
@@ -111,7 +117,7 @@ type RenderedCitation struct {
 // are left out and listed in RenderedCitation.Missing; if none is known,
 // the citation renders as "".
 func (p *Processor) Cite(c Citation) (*RenderedCitation, error) {
-	in := render.CitationInput{NoteNumber: c.NoteNumber}
+	in := render.CitationInput{NoteNumber: c.NoteNumber, Narrative: c.Narrative}
 	var missing []string
 	for _, ci := range c.Items {
 		it, err := p.items.Lookup(ci.Key)

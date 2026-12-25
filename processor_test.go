@@ -467,3 +467,36 @@ func TestProcessorConcurrent(t *testing.T) {
 		}
 	}
 }
+
+func TestProcessorNarrative(t *testing.T) {
+	tests := []struct {
+		style string
+		items []citeproc.CitationItem
+		want  string
+	}{
+		{"apa", []citeproc.CitationItem{{Key: "smith2001", Locator: "5"}}, "Smith et al. (2001, p. 5)"},
+		{"apa", []citeproc.CitationItem{{Key: "doe2000a"}}, "Doe (2000a)"},
+		// The other items follow in the parentheses, sorted as usual.
+		{"apa", []citeproc.CitationItem{{Key: "smith2001"}, {Key: "doe2000b"}}, "Smith et al. (2001; Doe, 2000b)"},
+		// A numeric style has no names in its citations: the author falls
+		// back to a short form. Smith is cited after the two Doe items.
+		{"vancouver", []citeproc.CitationItem{{Key: "smith2001"}}, "Smith et al. (3)"},
+		{"modern-language-association", []citeproc.CitationItem{{Key: "smith2001", Locator: "5"}}, "Smith et al. (5)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.style+"/"+tt.want, func(t *testing.T) {
+			p := newProcessor(t, tt.style)
+			// A second Doe item, so the APA year-suffixes are assigned.
+			if _, err := p.Cite(cite(citeproc.CitationItem{Key: "doe2000a"}, citeproc.CitationItem{Key: "doe2000b"})); err != nil {
+				t.Fatal(err)
+			}
+			c, err := p.Cite(citeproc.Citation{Items: tt.items, Narrative: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := c.Format(citeproc.Text); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
