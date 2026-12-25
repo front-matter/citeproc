@@ -28,10 +28,13 @@ var Skips = []Skip{
 	{"unsupported section", func(f *Fixture, _ []map[string]jsontext.Value) bool {
 		return f.Citations != nil || f.BibEntries != nil || f.BibSection != nil
 	}},
-	{"cite item prefix, suffix, position or near-note", func(f *Fixture, _ []map[string]jsontext.Value) bool {
+	// hayagriva also skips cite prefixes and suffixes; the Processor
+	// renders them. Positions are computed, so a fixture that sets them
+	// can't be run.
+	{"cite item position or near-note", func(f *Fixture, _ []map[string]jsontext.Value) bool {
 		for _, c := range f.CitationItems {
 			for _, it := range c {
-				if it.Prefix != "" || it.Suffix != "" || it.HasPosition || it.HasNearNote {
+				if it.HasPosition || it.HasNearNote {
 					return true
 				}
 			}

@@ -1,0 +1,57 @@
+>>===== MODE =====>>
+bibliography
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">Doe, J. (2000a). <i>Antelopes</i>. Acme Press.</div>
+  <div class="csl-entry">Doe, J. (2000b). <i>Zebras of the plains</i>. Acme Press.</div>
+</div>
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "doe-b",
+    "type": "book",
+    "author": [
+      {
+        "family": "Doe",
+        "given": "Jane"
+      }
+    ],
+    "title": "Zebras of the plains",
+    "publisher": "Acme Press",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    }
+  },
+  {
+    "id": "doe-a",
+    "type": "book",
+    "author": [
+      {
+        "family": "Doe",
+        "given": "Jane"
+      }
+    ],
+    "title": "Antelopes",
+    "publisher": "Acme Press",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    }
+  }
+]
+<<===== INPUT =====<<

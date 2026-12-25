@@ -4,17 +4,12 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"strconv"
 	"strings"
 
 	"github.com/front-matter/citeproc"
-	"github.com/front-matter/citeproc/internal/csl"
-	"github.com/front-matter/citeproc/internal/locale"
-	"github.com/front-matter/citeproc/internal/render"
 )
 
 // Outcome classifies the result of running one fixture.
@@ -54,28 +49,21 @@ func Run(f *Fixture) Result {
 	return Result{Outcome: Fail, Got: got}
 }
 
-// renderFixture produces a fixture's output: one line of plain text per citation
-// in citation mode, citeproc-js HTML in bibliography mode. Like hayagriva's
-// harness, it compares citations without formatting.
+// renderFixture produces a fixture's output through citeproc.Processor:
+// one line of plain text per citation in citation mode, citeproc-js HTML
+// in bibliography mode. Like hayagriva's harness, it compares citations
+// without formatting.
 func renderFixture(f *Fixture) (string, error) {
-	data := f.CSL
-	if name := strings.TrimSpace(string(data)); !strings.Contains(name, "<") {
+	var style *citeproc.Style
+	var err error
+	if name := strings.TrimSpace(string(f.CSL)); !strings.Contains(name, "<") {
 		// Our own goldens (testdata/apa) name an embedded style.
-		var err error
-		if data, err = fs.ReadFile(citeproc.Styles, name+".csl"); err != nil {
-			return "", fmt.Errorf("style: %w", err)
-		}
+		style, err = citeproc.LoadStyle(citeproc.Styles, name)
+	} else {
+		style, err = citeproc.ParseStyle(f.CSL)
 	}
-	style, err := csl.ParseStyle(data)
 	if err != nil {
 		return "", fmt.Errorf("style: %w", err)
-	}
-	if style.Citation == nil {
-		return "", errors.New("style: dependent styles are not supported")
-	}
-	chain, err := locale.New(style, "", localeLoader())
-	if err != nil {
-		return "", fmt.Errorf("locale: %w", err)
 	}
 	input, err := withIDs(f.Input)
 	if err != nil {
@@ -85,7 +73,15 @@ func renderFixture(f *Fixture) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("input: %w", err)
 	}
-	eng := &render.Engine{Style: style, Locale: chain}
+	var opts citeproc.Options
+	if dir := os.Getenv("CITEPROC_CSL_LOCALES"); dir != "" {
+		// Fixtures in other languages need the full set of locales.
+		opts.Locales = os.DirFS(dir)
+	}
+	proc, err := citeproc.NewProcessor(style, items, opts)
+	if err != nil {
+		return "", fmt.Errorf("style: %w", err)
+	}
 
 	// Without CITATION-ITEMS, all items are cited together, once.
 	citations := f.CitationItems
@@ -96,62 +92,33 @@ func renderFixture(f *Fixture) (string, error) {
 		}
 		citations = [][]CiteItem{all}
 	}
-	// Bibliography order is first-mention order until day 5 sorts.
-	var cited []*citeproc.Item
-	number := map[string]int{}
-	resolved := make([][]render.Cite, len(citations))
-	for i, c := range citations {
-		for _, ci := range c {
-			it, err := items.Lookup(ci.ID)
-			if err != nil {
-				return "", fmt.Errorf("citation items: %w", err)
-			}
-			if number[it.ID()] == 0 {
-				cited = append(cited, it)
-				number[it.ID()] = len(cited)
-			}
-			resolved[i] = append(resolved[i], render.Cite{Item: it, Locator: ci.Locator, Label: ci.Label, CitationNumber: number[it.ID()]})
+	var cites []*citeproc.RenderedCitation
+	for _, c := range citations {
+		var ci citeproc.Citation
+		for _, it := range c {
+			ci.Items = append(ci.Items, citeproc.CitationItem{
+				Key: it.ID, Locator: it.Locator, Label: it.Label,
+				Prefix: it.Prefix, Suffix: it.Suffix,
+				SuppressAuthor: it.SuppressAuthor, AuthorOnly: it.AuthorOnly,
+			})
 		}
+		rc, err := proc.Cite(ci)
+		if err != nil {
+			return "", fmt.Errorf("citation items: %w", err)
+		}
+		cites = append(cites, rc)
 	}
 
-	var b strings.Builder
 	if f.Mode == Citation {
-		for _, c := range resolved {
-			b.WriteString(render.Plain(eng.Citation(c)))
+		var b strings.Builder
+		for _, c := range cites {
+			b.WriteString(c.Format(citeproc.Text))
 			b.WriteByte('\n')
 		}
 		return strings.TrimSpace(b.String()), nil
 	}
-	if style.Bibliography == nil {
-		return "", errors.New("style: no bibliography")
-	}
-	b.WriteString(`<div class="csl-bib-body">`)
-	for i, it := range cited {
-		e := eng.BibEntry(it, i+1)
-		if e.Rest.Empty() && e.First.Empty() {
-			continue
-		}
-		b.WriteString(`<div class="csl-entry">`)
-		if e.First != nil {
-			b.WriteString(`<div class="csl-left-margin">` + render.HTML(e.First) + `</div><div class="csl-right-inline">` + render.HTML(e.Rest) + `</div>`)
-		} else {
-			b.WriteString(render.HTML(e.Rest))
-		}
-		b.WriteString(`</div>`)
-	}
-	b.WriteString(`</div>`)
 	// The fixture parser turns &#38; into &, as hayagriva's does.
-	return strings.ReplaceAll(b.String(), "&#38;", "&"), nil
-}
-
-// localeLoader reads locales from CITEPROC_CSL_LOCALES (a checkout of
-// citation-style-language/locales) if set, else from the embedded ones.
-// Fixtures in other languages need the full set.
-func localeLoader() locale.Loader {
-	if dir := os.Getenv("CITEPROC_CSL_LOCALES"); dir != "" {
-		return locale.FSLoader(os.DirFS(dir))
-	}
-	return locale.FSLoader(citeproc.Locales)
+	return strings.ReplaceAll(proc.Bibliography().Format(citeproc.HTML), "&#38;", "&"), nil
 }
 
 // withIDs gives items without an id the id "ITEM-<n>", n being the item's

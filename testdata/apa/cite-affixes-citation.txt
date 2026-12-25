@@ -1,0 +1,95 @@
+>>===== MODE =====>>
+citation
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+(see Doe, 2010, p. 12)
+(2010)
+(Doe, 2010, pp. 3–5, for example; also Smith et al., 2001)
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== CITATION-ITEMS =====>>
+[
+  [
+    {
+      "id": "doe",
+      "prefix": "see ",
+      "locator": "12"
+    }
+  ],
+  [
+    {
+      "id": "doe",
+      "suppress-author": true
+    }
+  ],
+  [
+    {
+      "id": "doe",
+      "locator": "3-5",
+      "suffix": ", for example"
+    },
+    {
+      "id": "smith",
+      "prefix": "also "
+    }
+  ]
+]
+<<===== CITATION-ITEMS =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "doe",
+    "type": "book",
+    "author": [
+      {
+        "family": "Doe",
+        "given": "Jane"
+      }
+    ],
+    "title": "A book",
+    "publisher": "Acme Press",
+    "issued": {
+      "date-parts": [
+        [
+          2010
+        ]
+      ]
+    }
+  },
+  {
+    "id": "smith",
+    "type": "article-journal",
+    "author": [
+      {
+        "family": "Smith",
+        "given": "Ann"
+      },
+      {
+        "family": "Jones",
+        "given": "Bob"
+      },
+      {
+        "family": "Brown",
+        "given": "Cy"
+      }
+    ],
+    "title": "Three authors",
+    "container-title": "Journal of Things",
+    "volume": "4",
+    "page": "10-20",
+    "issued": {
+      "date-parts": [
+        [
+          2001
+        ]
+      ]
+    }
+  }
+]
+<<===== INPUT =====<<

@@ -60,11 +60,13 @@ neither needs a checkout.
 
 Like hayagriva's harness, the runner compares citations as plain text and
 bibliographies as citeproc-js HTML (`&#38;` read as `&`). At the pinned
-commits, 516 fixtures pass, 176 fail and 153 are skipped.
+commits, 657 fixtures pass, 42 fail and 146 are skipped.
 
 The runner applies hayagriva's skip rules (`internal/testsuite/skip.go`), so
-its counts compare with hayagriva's: at the pinned commits, 845 fixtures,
-692 testable and 153 skipped, the same split as `docs/test-inventory.md` §2.
+its counts compare with hayagriva's, with one exception: cite prefixes and
+suffixes are no longer skipped, because the Processor renders them. That
+runs 7 more fixtures than hayagriva's split in `docs/test-inventory.md` §2
+(692 testable and 153 skipped).
 
 ## Files
 

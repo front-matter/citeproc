@@ -1,0 +1,75 @@
+>>===== MODE =====>>
+citation
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+(Fenwick, 2019)
+(Rivera, 2020)
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== CITATION-ITEMS =====>>
+[
+  [
+    {
+      "id": "blog"
+    }
+  ],
+  [
+    {
+      "id": "sw"
+    }
+  ]
+]
+<<===== CITATION-ITEMS =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "blog",
+    "type": "post-weblog",
+    "author": [
+      {
+        "family": "Fenwick",
+        "given": "Alex"
+      }
+    ],
+    "title": "Why citations matter",
+    "container-title": "The Research Blog",
+    "issued": {
+      "date-parts": [
+        [
+          2019,
+          5,
+          1
+        ]
+      ]
+    },
+    "URL": "https://blog.example.org/citations"
+  },
+  {
+    "id": "sw",
+    "type": "software",
+    "author": [
+      {
+        "family": "Rivera",
+        "given": "Sam"
+      }
+    ],
+    "title": "Citeproc tools",
+    "version": "1.2.0",
+    "publisher": "Zenodo",
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "DOI": "10.5281/zenodo.1234567"
+  }
+]
+<<===== INPUT =====<<

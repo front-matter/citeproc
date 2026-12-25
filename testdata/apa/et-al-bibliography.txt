@@ -1,0 +1,179 @@
+>>===== MODE =====>>
+bibliography
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">Abbott, A., Baker, B., Carter, C., Davis, D., Evans, E., Foster, F., Garcia, G., Harris, H., Irwin, I., Jensen, J., Klein, K., Lopez, L., Moore, M., Nolan, N., Owens, O., Parker, P., Quinn, Q., Reed, R., Stone, S., … Vance, V. (2003). Twenty-two authors. <i>Journal of Things</i>, <i>6</i>, 100–110.</div>
+  <div class="csl-entry">Lee, D., &#38; Kim, E. (2002). Two authors. <i>Journal of Things</i>, <i>5</i>, 1–9.</div>
+  <div class="csl-entry">Smith, A., Jones, B., &#38; Brown, C. (2001). Three authors. <i>Journal of Things</i>, <i>4</i>, 10–20.</div>
+</div>
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "smith",
+    "type": "article-journal",
+    "author": [
+      {
+        "family": "Smith",
+        "given": "Ann"
+      },
+      {
+        "family": "Jones",
+        "given": "Bob"
+      },
+      {
+        "family": "Brown",
+        "given": "Cy"
+      }
+    ],
+    "title": "Three authors",
+    "container-title": "Journal of Things",
+    "volume": "4",
+    "page": "10-20",
+    "issued": {
+      "date-parts": [
+        [
+          2001
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lee",
+    "type": "article-journal",
+    "author": [
+      {
+        "family": "Lee",
+        "given": "Dana"
+      },
+      {
+        "family": "Kim",
+        "given": "Eun"
+      }
+    ],
+    "title": "Two authors",
+    "container-title": "Journal of Things",
+    "volume": "5",
+    "page": "1-9",
+    "issued": {
+      "date-parts": [
+        [
+          2002
+        ]
+      ]
+    }
+  },
+  {
+    "id": "many",
+    "type": "article-journal",
+    "author": [
+      {
+        "family": "Abbott",
+        "given": "A"
+      },
+      {
+        "family": "Baker",
+        "given": "B"
+      },
+      {
+        "family": "Carter",
+        "given": "C"
+      },
+      {
+        "family": "Davis",
+        "given": "D"
+      },
+      {
+        "family": "Evans",
+        "given": "E"
+      },
+      {
+        "family": "Foster",
+        "given": "F"
+      },
+      {
+        "family": "Garcia",
+        "given": "G"
+      },
+      {
+        "family": "Harris",
+        "given": "H"
+      },
+      {
+        "family": "Irwin",
+        "given": "I"
+      },
+      {
+        "family": "Jensen",
+        "given": "J"
+      },
+      {
+        "family": "Klein",
+        "given": "K"
+      },
+      {
+        "family": "Lopez",
+        "given": "L"
+      },
+      {
+        "family": "Moore",
+        "given": "M"
+      },
+      {
+        "family": "Nolan",
+        "given": "N"
+      },
+      {
+        "family": "Owens",
+        "given": "O"
+      },
+      {
+        "family": "Parker",
+        "given": "P"
+      },
+      {
+        "family": "Quinn",
+        "given": "Q"
+      },
+      {
+        "family": "Reed",
+        "given": "R"
+      },
+      {
+        "family": "Stone",
+        "given": "S"
+      },
+      {
+        "family": "Turner",
+        "given": "T"
+      },
+      {
+        "family": "Upton",
+        "given": "U"
+      },
+      {
+        "family": "Vance",
+        "given": "V"
+      }
+    ],
+    "title": "Twenty-two authors",
+    "container-title": "Journal of Things",
+    "volume": "6",
+    "page": "100-110",
+    "issued": {
+      "date-parts": [
+        [
+          2003
+        ]
+      ]
+    }
+  }
+]
+<<===== INPUT =====<<

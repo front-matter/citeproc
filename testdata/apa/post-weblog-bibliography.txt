@@ -1,0 +1,40 @@
+>>===== MODE =====>>
+bibliography
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">Fenwick, A. (2019, May 1). Why citations matter. <i>The Research Blog</i>. https://blog.example.org/citations</div>
+</div>
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "blog",
+    "type": "post-weblog",
+    "author": [
+      {
+        "family": "Fenwick",
+        "given": "Alex"
+      }
+    ],
+    "title": "Why citations matter",
+    "container-title": "The Research Blog",
+    "issued": {
+      "date-parts": [
+        [
+          2019,
+          5,
+          1
+        ]
+      ]
+    },
+    "URL": "https://blog.example.org/citations"
+  }
+]
+<<===== INPUT =====<<

@@ -1,0 +1,39 @@
+>>===== MODE =====>>
+bibliography
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">Rivera, S. (2020). <i>Citeproc tools</i> (Version 1.2.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.1234567</div>
+</div>
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "sw",
+    "type": "software",
+    "author": [
+      {
+        "family": "Rivera",
+        "given": "Sam"
+      }
+    ],
+    "title": "Citeproc tools",
+    "version": "1.2.0",
+    "publisher": "Zenodo",
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "DOI": "10.5281/zenodo.1234567"
+  }
+]
+<<===== INPUT =====<<

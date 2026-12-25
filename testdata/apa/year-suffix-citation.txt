@@ -1,0 +1,73 @@
+>>===== MODE =====>>
+citation
+<<===== MODE =====<<
+
+>>===== RESULT =====>>
+(Doe, 2000a, 2000b)
+(Doe, 2000a)
+<<===== RESULT =====<<
+
+>>===== CSL =====>>
+apa
+<<===== CSL =====<<
+
+>>===== CITATION-ITEMS =====>>
+[
+  [
+    {
+      "id": "doe-b"
+    },
+    {
+      "id": "doe-a"
+    }
+  ],
+  [
+    {
+      "id": "doe-a"
+    }
+  ]
+]
+<<===== CITATION-ITEMS =====<<
+
+>>===== INPUT =====>>
+[
+  {
+    "id": "doe-b",
+    "type": "book",
+    "author": [
+      {
+        "family": "Doe",
+        "given": "Jane"
+      }
+    ],
+    "title": "Zebras of the plains",
+    "publisher": "Acme Press",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    }
+  },
+  {
+    "id": "doe-a",
+    "type": "book",
+    "author": [
+      {
+        "family": "Doe",
+        "given": "Jane"
+      }
+    ],
+    "title": "Antelopes",
+    "publisher": "Acme Press",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    }
+  }
+]
+<<===== INPUT =====<<
