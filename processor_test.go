@@ -500,3 +500,43 @@ func TestProcessorNarrative(t *testing.T) {
 		})
 	}
 }
+
+func TestProcessorCiteLink(t *testing.T) {
+	st, err := citeproc.LoadStyle(citeproc.Styles, "apa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := citeproc.ParseItems(strings.NewReader(processorItems))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := citeproc.NewProcessor(st, items, citeproc.Options{CiteLink: func(key string) string {
+		if key == "zed1999" {
+			return "" // no link
+		}
+		return "#ref-" + key
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	multi, err := p.Cite(cite(citeproc.CitationItem{Key: "smith2001", Prefix: "see "}, citeproc.CitationItem{Key: "doe2000a"}, citeproc.CitationItem{Key: "doe2000b"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	narrative, err := p.Cite(citeproc.Citation{Items: []citeproc.CitationItem{{Key: "zed1999"}}, Narrative: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Collapsed cites by one author link separately; prefixes stay
+	// outside the link.
+	want := `(<a href="#ref-doe2000a" role="doc-biblioref">Doe, 2000a</a>, <a href="#ref-doe2000b" role="doc-biblioref">2000b</a>; see <a href="#ref-smith2001" role="doc-biblioref">Smith et al., 2001</a>)`
+	if got := multi.Format(citeproc.HTML); got != want {
+		t.Errorf("HTML:\n%s\nwant:\n%s", got, want)
+	}
+	if got := multi.Format(citeproc.Text); got != "(Doe, 2000a, 2000b; see Smith et al., 2001)" {
+		t.Errorf("Text = %q", got)
+	}
+	if got := narrative.Format(citeproc.HTML); got != "Zed (1999)" {
+		t.Errorf("unlinked = %q", got)
+	}
+}

@@ -33,6 +33,11 @@ type Options struct {
 	// Locales holds the locale files ("locales-<tag>.xml"); nil means the
 	// embedded Locales.
 	Locales fs.FS
+	// CiteLink, if set, links each cite in HTML output to the href it
+	// returns for the item's key ("" for no link), as Pandoc's
+	// link-citations does: func(key string) string { return "#ref-" + key }.
+	// Each cite of a multi-cite citation gets its own link.
+	CiteLink func(key string) string
 }
 
 // CitationItem is one item cited in a citation.
@@ -98,7 +103,11 @@ func NewProcessor(style *Style, items *Items, opts Options) (*Processor, error) 
 	if err != nil {
 		return nil, fmt.Errorf("citeproc: %w", err)
 	}
-	return &Processor{style: style, items: items, eng: &render.Engine{Style: style.ast, Locale: chain}}, nil
+	eng := &render.Engine{Style: style.ast, Locale: chain}
+	if link := opts.CiteLink; link != nil {
+		eng.CiteLink = func(it render.Item) string { return link(it.(*Item).Key()) }
+	}
+	return &Processor{style: style, items: items, eng: eng}, nil
 }
 
 // RenderedCitation is the result of a citation registered with Cite.

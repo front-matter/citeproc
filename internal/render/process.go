@@ -550,7 +550,7 @@ func (e *Engine) renderCite(c *Cite) renderedCite {
 		// citeproc-js's placeholder for a cite that renders nothing.
 		out = leaf("[CSL STYLE ERROR: reference with no printed form.]")
 	}
-	out = x.citeAffixes(c, out)
+	out = x.citeAffixes(c, e.linked(c, out))
 	return renderedCite{cite: c, node: out, names: Plain(x.firstNames)}
 }
 
@@ -778,7 +778,19 @@ func (e *Engine) suppressedAuthor(c *Cite) *Node {
 	if out.empty() {
 		return nil
 	}
-	return x.citeAffixes(c, out)
+	return x.citeAffixes(c, e.linked(c, out))
+}
+
+// linked wraps a cite's output in its link, if the engine has CiteLink.
+func (e *Engine) linked(c *Cite, out *Node) *Node {
+	if e.CiteLink == nil || out.empty() {
+		return out
+	}
+	href := e.CiteLink(c.Item)
+	if href == "" {
+		return out
+	}
+	return &Node{Children: []*Node{out}, Link: href, LinkRole: "doc-biblioref"}
 }
 
 // suffixRun renders the year-suffixes after the first of run (whose cite

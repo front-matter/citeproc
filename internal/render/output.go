@@ -39,6 +39,10 @@ type Node struct {
 
 	affix bool // a date-part affix (see stripOuterAffixes)
 	term  bool // a cs:text term, capitalized after a sentence prefix
+	// Link is an href: in HTML, the node is wrapped in <a href="…">.
+	Link string
+	// LinkRole, if set, is the link's ARIA role, such as "doc-biblioref".
+	LinkRole string
 	// stay marks the closing quotation mark of a cite affix: citeproc-js
 	// doesn't move punctuation into it.
 	stay bool
@@ -164,6 +168,14 @@ func writeHTML(b *strings.Builder, n *Node, st fmtState) {
 	if n.Display != "" {
 		b.WriteString(`<div class="csl-` + string(n.Display) + `">`)
 		defer b.WriteString("</div>")
+	}
+	if n.Link != "" {
+		b.WriteString(`<a href="` + strings.ReplaceAll(escape(n.Link), `"`, "&#34;") + `"`)
+		if n.LinkRole != "" {
+			b.WriteString(` role="` + n.LinkRole + `"`)
+		}
+		b.WriteString(">")
+		defer b.WriteString("</a>")
 	}
 	open, closing, st := tags(n, st)
 	b.WriteString(open)

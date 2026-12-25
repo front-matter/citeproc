@@ -88,6 +88,9 @@ func yearSuffix(n int) string {
 type Engine struct {
 	Style  *csl.Style
 	Locale *locale.Chain
+	// CiteLink, if set, returns the href each cite links to in HTML
+	// ("" for no link).
+	CiteLink func(Item) string
 
 	once     sync.Once
 	implicit bool // the style never renders year-suffix itself
