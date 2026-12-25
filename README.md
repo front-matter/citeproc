@@ -4,7 +4,39 @@
 
 # citeproc
 
-citeproc is a [Citation Style Language](http://citationstyles.org/) (CSL) 1.0.2 cite processor written in Go. The library is under active development and basic functionality is not yet working. Expect a first working release by December 2026.
+citeproc is a [Citation Style Language](http://citationstyles.org/) (CSL) 1.0.2 cite processor written in Go. It renders citations and bibliographies from CSL-JSON items (as exported by Zotero) as HTML compatible with citeproc-js, or as plain text.
+
+The library is pre-release. APA 7 is the verified style: citeproc passes 668 of the 845 fixtures of the official CSL test suite, including 225 of the 263 that use only APA's features. MLA, Vancouver and other styles render, but are not yet verified. See [docs/spike-report.md](docs/spike-report.md) for the current state and the plan to the first release.
+
+## Usage
+
+### Library
+
+```go
+style, err := citeproc.LoadStyle(citeproc.Styles, "apa") // or citeproc.ParseStyle(data)
+items, err := citeproc.ParseItems(file)                   // CSL-JSON; parse once, share
+proc, err := citeproc.NewProcessor(style, items, citeproc.Options{Locale: "en-US"})
+
+// One Processor per document: register its citations in order.
+c, err := proc.Cite(citeproc.Citation{Items: []citeproc.CitationItem{
+	{Key: "doe2020", Locator: "12"},
+}})
+
+fmt.Println(c.Format(citeproc.HTML))                      // (Doe, 2020, p. 12)
+fmt.Println(proc.Bibliography().Format(citeproc.HTML))    // <div class="csl-bib-body">…
+```
+
+Items are looked up by `citation-key`, then `id`. Only cited items appear in the bibliography; add others with `proc.Nocite(keys...)`, or `proc.Nocite("*")` for all. A `Style` and an `Items` set are safe to share between goroutines; a `Processor` is not.
+
+### Command line
+
+```bash
+citeproc render --style apa refs.json                                  # bibliography of all items
+citeproc render --cite "doe2020, 12" --cite "doe2020; roe1999" --format text refs.json
+citeproc render --style my-style.csl --locale de-DE --output json refs.json
+```
+
+`--style` takes an embedded style (`apa`, `modern-language-association`, `vancouver`) or a path to a `.csl` file. See `citeproc render --help`.
 
 ## Installation
 
@@ -26,6 +58,10 @@ To install citeproc using Go, run:
 ```bash
 go install github.com/front-matter/citeproc/cmd/citeproc@latest
 ```
+
+## Credits
+
+citeproc ports the architecture and algorithms of [hayagriva](https://github.com/typst/hayagriva) (MIT/Apache-2.0), the Typst project's citation processor, and its page-range formatting from [citationberg](https://github.com/typst/citationberg). Where they differ from [citeproc-js](https://github.com/Juris-M/citeproc-js), citeproc follows citeproc-js's behaviour, which the CSL test suite records; no citeproc-js code is used. The embedded CSL styles and locales are from the [CSL project](https://citationstyles.org/) (CC BY-SA 3.0). See [NOTICE](NOTICE).
 
 ## Meta
 

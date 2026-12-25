@@ -150,8 +150,9 @@ that calls citeproc after the whole document is parsed (two-phase, see
 3. **Render hooks** `render-citation.html` (`.Items`, `.Mode`, `.Rendered`)
    and `render-bibliography.html` (`.Entries`, `.Meta` for hanging indent),
    so themes can restyle the output, like the other hooks.
-4. **Dependencies:** citeproc is standard library only, as Hugo requires
-   (`plan.md` §2).
+4. **Dependencies:** citeproc uses the standard library plus
+   `golang.org/x/text` for collation (`plan.md` §2), at the version Hugo
+   already requires, so Hugo gains no module.
 
 The proposal should cite Hugo #6101 and #2566 (citations requested) and
 #15062 (Pandoc route added), and come with the proof of concept, output
