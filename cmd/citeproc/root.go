@@ -1,5 +1,5 @@
 /*
-Copyright © 2024 Front Matter <info@front-matter.io>
+Copyright © 2024-2026 Front Matter <info@front-matter.io>
 */
 package main
 
@@ -17,7 +17,7 @@ import (
 // rootCmd is the base command; it only groups the subcommands.
 var rootCmd = &cobra.Command{
 	Use:           "citeproc",
-	Version:       "v0.1.1",
+	Version:       "v0.2",
 	Short:         "Render citations and bibliographies with CSL styles",
 	Long:          "citeproc renders citations and bibliographies from CSL-JSON items with Citation Style Language (CSL) 1.0.2 styles.",
 	SilenceUsage:  true,
