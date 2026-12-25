@@ -223,3 +223,15 @@ func TestStartsRomanesque(t *testing.T) {
 		}
 	}
 }
+
+// TestNumberKey checks that number keys sort in numeric order, including
+// negative years, and that the arithmetic fits a 32-bit int.
+func TestNumberKey(t *testing.T) {
+	ns := []int{-2147483648, -500, -1, 0, 1, 99, 1000, 2147483647}
+	for i := 1; i < len(ns); i++ {
+		a, b := numberKey(ns[i-1]), numberKey(ns[i])
+		if a >= b {
+			t.Errorf("numberKey(%d) = %q, not before numberKey(%d) = %q", ns[i-1], a, ns[i], b)
+		}
+	}
+}

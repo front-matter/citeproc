@@ -26,7 +26,7 @@ type sortValue struct {
 func numberKey(n int) string {
 	// "0" sorts before "1": negative numbers (years BC) come first.
 	if n < 0 {
-		return fmt.Sprintf("0%012d", 999999999999+n)
+		return fmt.Sprintf("0%012d", 999999999999+int64(n))
 	}
 	return fmt.Sprintf("1%012d", n)
 }

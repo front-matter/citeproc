@@ -71,3 +71,9 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15
+      - name: Build for 32-bit targets
+        # Release builds include linux/386 and windows/386, where int is
+        # 32 bits wide.
+        run: |
+          GOOS=linux GOARCH=386 CGO_ENABLED=0 go vet ./...
+          GOOS=windows GOARCH=386 CGO_ENABLED=0 go vet ./...
