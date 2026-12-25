@@ -34,7 +34,7 @@ Items are looked up by `citation-key`, then `id`. Only cited items appear in the
 
 ```bash
 citeproc render --style apa refs.json                                  # bibliography of all items
-citeproc render --cite "doe2020, 12" --cite "doe2020; roe1999" --format text refs.json
+citeproc render --cite "doe2020, 12" --cite "doe2020, chap. 3; roe1999" --format text refs.json
 citeproc render --style my-style.csl --locale de-DE --output json refs.json
 ```
 

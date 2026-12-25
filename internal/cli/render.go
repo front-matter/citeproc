@@ -87,7 +87,7 @@ func Render(stdout, stderr io.Writer, in io.Reader, opts RenderOptions) error {
 	}
 	var cites []*citeproc.RenderedCitation
 	for _, spec := range opts.Cites {
-		c, err := parseCitation(spec)
+		c, err := parseCitation(p, spec)
 		if err != nil {
 			return err
 		}
@@ -180,8 +180,10 @@ func loadStyle(s string) (*citeproc.Style, error) {
 	return st, nil
 }
 
-// parseCitation parses "key1; key2, 12" into a citation.
-func parseCitation(spec string) (citeproc.Citation, error) {
+// parseCitation parses "key1; key2, p. 12" into a citation. The locator
+// after a key's first comma is split into label, locator and suffix with the
+// processor's locale terms, so "Kap. 3" is a chapter in de-DE.
+func parseCitation(p *citeproc.Processor, spec string) (citeproc.Citation, error) {
 	var c citeproc.Citation
 	for part := range strings.SplitSeq(spec, ";") {
 		key, locator, _ := strings.Cut(part, ",")
@@ -189,7 +191,11 @@ func parseCitation(spec string) (citeproc.Citation, error) {
 		if key == "" {
 			return c, fmt.Errorf("%w: empty key in --cite %q", ErrUsage, spec)
 		}
-		c.Items = append(c.Items, citeproc.CitationItem{Key: key, Locator: strings.TrimSpace(locator)})
+		item := citeproc.CitationItem{Key: key}
+		if strings.TrimSpace(locator) != "" {
+			item.Label, item.Locator, item.Suffix = p.ParseLocator(locator)
+		}
+		c.Items = append(c.Items, item)
 	}
 	return c, nil
 }
