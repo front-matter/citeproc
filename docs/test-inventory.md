@@ -278,3 +278,15 @@ decision for the Go port.
    (plurals, punctuation around quotes, line breaks, title case, particle
    sorting): 668 pass, 31 fail, 146 skipped, and `testdata/pass.txt` lists
    689 fixtures (668 suite, 9 hayagriva, 12 APA).
+4. **v0.2:** The skip reasons in §2 are lifted: citations are compared as
+   HTML, `CITATIONS` fixtures are replayed, and fixtures with HTML, notes,
+   date ranges, positions and near-note in the input run. Citation labels,
+   links, rich text in names and labels inside locators are implemented.
+   844 pass, none fail, 1 skipped (`position_NearNoteWithPlugin`, which
+   needs a citeproc-js plugin), and `testdata/pass.txt` lists 864 fixtures
+   (844 suite, 8 hayagriva, 12 APA).
+   Two hayagriva fixtures left the list
+   (`position_IbidIsNotIbidWithLocator`, `position_IbidWithLocatorIsIbid`):
+   they expect a lower-case "ibid." at the start of a note, where
+   citeproc-js and the suite capitalize it. `affix_DoiUrlPrefix` joined
+   it.

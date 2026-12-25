@@ -58,15 +58,39 @@ are in `pass.txt`; `-run 'TestSuite/<name>' -v` shows one fixture's output.
 `TestLocal` runs the fixtures in `hayagriva/` and `TestAPA` those in `apa/`;
 neither needs a checkout.
 
-Like hayagriva's harness, the runner compares citations as plain text and
-bibliographies as citeproc-js HTML (`&#38;` read as `&`). At the pinned
-commits, 668 fixtures pass, 31 fail and 146 are skipped.
+The runner compares citations and bibliographies as citeproc-js HTML
+(`&#38;` read as `&`). At the pinned commits, 844 fixtures pass and 1 is
+skipped.
 
-The runner applies hayagriva's skip rules (`internal/testsuite/skip.go`), so
-its counts compare with hayagriva's, with one exception: cite prefixes and
-suffixes are no longer skipped, because the Processor renders them. That
-runs 7 more fixtures than hayagriva's split in `docs/test-inventory.md` §2
-(692 testable and 153 skipped).
+hayagriva's skip rules (`internal/testsuite/skip.go`, and
+`docs/test-inventory.md` §2) are lifted. Two kinds of fixture remain
+unsupported: `BIB-ENTRIES` and `BIB-SECTION` sections, which no fixture at
+the pinned commit uses, and `position_NearNoteWithPlugin`, which needs a
+citeproc-js plugin. How the runner reads the rest:
+
+- **`CITATIONS`** (citeproc-js's `processCitationCluster` calls) are
+  replayed: the last call's citations are rendered in its order, and each
+  is marked `>>` if citeproc-js would report it as changed, `..`
+  otherwise. citeproc-js reports "tainted" citations rather than comparing
+  texts, so the runner reads the Processor's internals
+  (`internal/trace`) and applies its rules: the new citation; a citation
+  whose cites changed position, near-note or
+  first-reference-note-number; and every citation of an item whose
+  first-reference-note-number or disambiguation changed, that was
+  renumbered in a style that renders citation-number, or, in a note style
+  with a `disambiguate` condition, that went from one citation to several.
+- **No `CITATION-ITEMS` or `CITATIONS`:** every item is cited once, one
+  citation each, in bibliography order (test-suite issue #66).
+- **Cite-item `position` and `near-note`** set `CitationItem.Position` and
+  `NearNote`.
+- **Duplicate item ids:** the last item wins, in the first one's place.
+- **hayagriva's fixtures** render with `Options.LinkURLs`, as its
+  `bibliography-full` mode expects.
+
+Of hayagriva's 17 local fixtures, 8 pass. The other 9 follow hayagriva
+where it differs from citeproc-js: astronomical BC years (251 BC for -250),
+page sorting, the nesting order of formatting, and a lower-case "ibid."
+at the start of a note (citeproc-js capitalizes it, as the suite expects).
 
 ## Files
 

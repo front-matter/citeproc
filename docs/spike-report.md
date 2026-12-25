@@ -185,11 +185,14 @@ parser ahead of goldmark's link parser and its Linkify extension.
 - **Not verified:** APA's de-DE and es-ES conventions (plan.md §7, question
   4); note styles; MLA and Vancouver beyond the unit tests.
 - **Not implemented:**
-  - citation labels and trigraphs;
-  - links in HTML output (URLs and DOIs render as text);
-  - rich-text markup inside names;
-  - locator label parsing inside locators ("vol. 1, fol. 186");
-  - citeproc-js's incremental API (`CITATIONS` fixtures).
+  - ~~citation labels and trigraphs~~ (done in v0.2);
+  - ~~links in HTML output~~ (done in v0.2: `Options.LinkURLs`);
+  - ~~rich-text markup inside names~~ (done in v0.2);
+  - ~~locator label parsing inside locators ("vol. 1, fol. 186")~~ (done
+    in v0.2);
+  - citeproc-js's incremental API. The test runner now replays `CITATIONS`
+    fixtures through the Processor and reproduces which citations
+    citeproc-js reports as changed (`testdata/README.md`).
 - **Our own decision:** an author-only citation drops the layout affixes
   ("Doe", not "(Doe)"), as in Pandoc. citeproc-js's behaviour here isn't
   covered by the test suite.
@@ -223,7 +226,7 @@ After v0.2, following [hugo-citations.md](hugo-citations.md) §5:
 1. Go ahead with v0.2 as scoped above.
 2. The four API changes: a composite narrative mode, per-cite links, partial
    success on unknown keys, and locator parsing by locale.
-3. Where the goldmark extension lives: a subdirectory module of this
-   repository or its own repository (plan.md §7, question 2).
+3. ~~Where the goldmark extension lives~~ Decided: its own repository,
+   `goldmark-citeproc`.
 4. Whether to move the CLI into its own module, so cobra leaves the
    library's `go.mod` (plan.md §7, question 3).
