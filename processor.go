@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"sync"
 
 	"github.com/front-matter/citeproc/internal/locale"
 	"github.com/front-matter/citeproc/internal/render"
@@ -72,6 +73,9 @@ type Processor struct {
 	nocite []*Item
 	all    bool
 	result *render.Result
+
+	labelsOnce sync.Once
+	labels     []labelForm // locator term forms, for ParseLocator
 }
 
 // NewProcessor returns a processor for a style and a set of items. Only

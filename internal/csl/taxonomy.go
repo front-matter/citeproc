@@ -2,6 +2,7 @@ package csl
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -91,6 +92,16 @@ var locatorTerms = set(`act appendix article-locator book canon chapter column
 
 // IsLocator reports whether name is a CSL 1.0.2 locator type.
 func IsLocator(name string) bool { return locatorTerms[name] }
+
+// LocatorNames returns the names of the locator terms, sorted.
+func LocatorNames() []string {
+	names := make([]string, 0, len(locatorTerms))
+	for n := range locatorTerms {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	return names
+}
 
 var miscTerms = set(`editortranslator accessed ad advance-online-publication album
 	and anonymous at audio-recording bc bce by ce circa cited et-al film
