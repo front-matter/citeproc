@@ -75,6 +75,9 @@ func (c *ctx) text(t *csl.Text) *Node {
 		c.macroDepth--
 	case csl.TextTerm:
 		content = leaf(c.term(t.Name, t.Form, t.Plural))
+		if content != nil {
+			content.term = true
+		}
 	case csl.TextValue:
 		content = c.richText(t.Value)
 	}
@@ -312,6 +315,11 @@ func (c *ctx) number(nu *csl.Number) *Node {
 		return nil
 	}
 	c.used(nu.Variable)
+	if c.sorting {
+		if num, err := value.ParseNumeric(s); err == nil && len(num.Parts) > 0 {
+			return leaf(numberKey(num.Parts[0].N))
+		}
+	}
 	content := c.formatNumber(nu.Variable, s, nu.Form)
 	applyCase(content, nu.TextCase, c.english)
 	return c.wrap(content, nu.Formatting, nu.Affixes, nu.Display, false)
@@ -477,7 +485,7 @@ func (c *ctx) matches(b *csl.Branch) bool {
 	var tests []bool
 	cond := b.Conditions
 	if cond.Disambiguate != nil {
-		tests = append(tests, !*cond.Disambiguate)
+		tests = append(tests, *cond.Disambiguate == c.state().Disambiguate)
 	}
 	for _, v := range cond.IsNumeric {
 		tests = append(tests, c.isNumeric(v))

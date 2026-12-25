@@ -38,6 +38,10 @@ type Node struct {
 	Quote int8
 
 	affix bool // a date-part affix (see stripOuterAffixes)
+	term  bool // a cs:text term, capitalized after a sentence prefix
+	// stay marks the closing quotation mark of a cite affix: citeproc-js
+	// doesn't move punctuation into it.
+	stay bool
 }
 
 // leaf returns a text leaf, or nil for empty text.

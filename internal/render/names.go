@@ -24,6 +24,33 @@ type nameOpts struct {
 	delim                 string
 }
 
+// nameOptsFor resolves name options for the cite being rendered: a
+// subsequent cite uses et-al-subsequent-min and -use-first, and a sort key
+// its names-min, names-use-first and names-use-last.
+func (c *ctx) nameOptsFor(o csl.NameOptions) nameOpts {
+	r := resolveNameOpts(o)
+	if !c.bib && c.cite != nil && c.cite.Position != First {
+		if o.EtAlSubsequentMin != nil {
+			r.etAlMin = *o.EtAlSubsequentMin
+		}
+		if o.EtAlSubsequentUseFirst != nil {
+			r.etAlUseFirst = *o.EtAlSubsequentUseFirst
+		}
+	}
+	if k := c.sortKey; k != nil {
+		if k.NamesMin != nil {
+			r.etAlMin = *k.NamesMin
+		}
+		if k.NamesUseFirst != nil {
+			r.etAlUseFirst = *k.NamesUseFirst
+		}
+		if k.NamesUseLast != nil {
+			r.etAlUseLast = *k.NamesUseLast
+		}
+	}
+	return r
+}
+
 func resolveNameOpts(o csl.NameOptions) nameOpts {
 	r := nameOpts{
 		and:               o.And,
@@ -79,22 +106,40 @@ func (c *ctx) namesEl(n *csl.Names) *Node {
 		cp.Name, cp.EtAl, cp.Label, cp.LabelBeforeName = c.inherit.Name, c.inherit.EtAl, c.inherit.Label, c.inherit.LabelBeforeName
 		el = &cp
 	}
-	opts := resolveNameOpts(el.NameOptionsIn(c.scope))
+	opts := c.nameOptsFor(el.NameOptionsIn(c.scope))
+	outer := c.namesDepth == 0 && !c.namesSeen
+	if outer {
+		c.recording = true
+	}
+	c.namesDepth++
 	content := c.nameVars(el, opts)
 	if content.empty() && n.Substitute != nil {
+		// Names from cs:substitute stand in for the author, so they
+		// are recorded too.
 		c.tried++
 		content = c.substitute(n)
-		if content.empty() {
+		if !content.empty() {
+			c.found++
+		}
+	} else {
+		c.called(!content.empty())
+	}
+	if outer {
+		c.recording = false
+	}
+	c.namesDepth--
+	out := c.wrap(content, n.Formatting, n.Affixes, n.Display, false)
+	if outer && out != nil {
+		// The first cs:names output is the "author" for collapsing,
+		// suppress-author and subsequent-author-substitute.
+		c.namesSeen = true
+		out = &Node{Children: []*Node{out}}
+		c.firstNames = out
+		if c.cite != nil && c.cite.SuppressAuthor && !c.sorting {
 			return nil
 		}
-		c.found++
-		return c.wrap(content, n.Formatting, n.Affixes, n.Display, false)
 	}
-	c.called(!content.empty())
-	if content.empty() {
-		return nil
-	}
-	return c.wrap(content, n.Formatting, n.Affixes, n.Display, false)
+	return out
 }
 
 // substitute renders the first child of n's cs:substitute that produces
@@ -154,6 +199,10 @@ func (c *ctx) nameVars(n *csl.Names, opts nameOpts) *Node {
 		if list.empty() {
 			continue
 		}
+		if c.recording && c.firstList == nil {
+			list = &Node{Children: []*Node{list}}
+			c.firstList = list
+		}
 		c.used(v)
 		if merged != nil && v == "editor" {
 			c.used("translator")
@@ -163,7 +212,7 @@ func (c *ctx) nameVars(n *csl.Names, opts nameOpts) *Node {
 			termName = "editortranslator"
 		}
 		var lab *Node
-		if n.Label != nil {
+		if n.Label != nil && !c.sorting { // labels don't sort
 			lab = c.nameLabel(n.Label, termName, len(ns) > 1)
 		}
 		if n.LabelBeforeName {
@@ -217,8 +266,14 @@ func (c *ctx) nameLabel(l *csl.Label, term string, plural bool) *Node {
 // truncated reports whether et-al abbreviation applies to n names, and how
 // many are shown.
 func (c *ctx) truncated(n int, opts nameOpts) (bool, int) {
-	if opts.etAlMin > 0 && opts.etAlUseFirst >= 0 && n >= opts.etAlMin && opts.etAlUseFirst < n {
-		return true, opts.etAlUseFirst
+	if opts.etAlMin > 0 && opts.etAlUseFirst >= 0 && n >= opts.etAlMin {
+		shown := opts.etAlUseFirst
+		if c.recording {
+			shown += c.state().AddNames
+		}
+		if shown < n {
+			return true, shown
+		}
 	}
 	return false, n
 }
@@ -241,10 +296,29 @@ func (c *ctx) nameList(ns []value.Name, opts nameOpts, el *csl.Names) *Node {
 	}
 	rendered := make([]*Node, shown)
 	inverted := make([]bool, shown)
+	record := c.recording && len(c.nameRecs) == 0
 	for i := 0; i < shown; i++ {
 		inv := opts.sortOrder == csl.SortOrderAll || opts.sortOrder == csl.SortOrderFirst && i == 0
 		inverted[i] = inv && !ns[i].IsLiteral()
-		rendered[i] = c.name(ns[i], opts, nameEl, inv)
+		level := 0
+		if c.recording {
+			level = c.state().Given[i]
+		}
+		rendered[i] = c.name(ns[i], c.expand(opts, level), nameEl, inv)
+		if record && rendered[i] != nil {
+			rendered[i] = &Node{Children: []*Node{rendered[i]}}
+			c.nameNodes = append(c.nameNodes, rendered[i])
+			c.nameRecs = append(c.nameRecs, nameRec{index: i, name: ns[i], node: rendered[i]})
+		}
+	}
+	if c.sorting {
+		// A sort key lists the names in sort order, without "and" or
+		// et-al; with et-al-use-last, the last name follows.
+		keys := append([]*Node(nil), rendered...)
+		if trunc && opts.etAlUseLast && len(ns)-shown >= 2 {
+			keys = append(keys, c.name(ns[len(ns)-1], opts, nameEl, true))
+		}
+		return join(keys, " ")
 	}
 	precedes := func(rule csl.DelimiterRule, prevInverted bool, contextual bool) bool {
 		switch rule {
@@ -309,8 +383,32 @@ func (c *ctx) etAl(el *csl.Names) *Node {
 	return c.wrap(leaf(c.term(term, csl.FormLong, false)), f, csl.Affixes{}, "", false)
 }
 
+// nameRec is a name of an entry's first name list, as rendered.
+type nameRec struct {
+	index int
+	name  value.Name
+	node  *Node
+}
+
+// expand returns the options for a name with a given-name expansion level
+// (ItemState.Given): 1 shows initials (or the full given name if the style
+// doesn't initialize), 2 the full given name.
+func (c *ctx) expand(opts nameOpts, level int) nameOpts {
+	switch level {
+	case 1:
+		opts.form = csl.NameLong
+	case 2:
+		opts.form = csl.NameLong
+		opts.initializeWith = nil
+	}
+	return opts
+}
+
 // name renders one name.
 func (c *ctx) name(n value.Name, opts nameOpts, el *csl.Name, inverted bool) *Node {
+	if c.sorting {
+		return c.nameSortKey(n, opts)
+	}
 	var famPart, givPart *csl.NamePart
 	if el != nil {
 		famPart, givPart = el.Family, el.Given
@@ -385,6 +483,35 @@ func (c *ctx) name(n value.Name, opts nameOpts, el *csl.Name, inverted bool) *No
 		suf = leaf(opts.sortSep + n.Suffix)
 	}
 	return seq(fam, sep, giv, suf)
+}
+
+// nameSortKey renders a name for sorting: family name first, then given
+// name and particles, as citeproc-js orders them.
+func (c *ctx) nameSortKey(n value.Name, opts nameOpts) *Node {
+	if n.IsLiteral() {
+		return leaf(value.PlainText(n.Literal))
+	}
+	given := n.Given
+	if opts.initializeWith != nil && given != "" && n.Family != "" {
+		given = value.Initialize(given, *opts.initializeWith, opts.initialize, c.style.InitializeWithHyphen)
+	}
+	demote := c.style.DemoteNonDroppingParticle
+	if demote == "" {
+		demote = csl.DemoteDisplayAndSort
+	}
+	var s string
+	if demote == csl.DemoteNever {
+		s = joinWords(joinParticle(n.NonDroppingParticle, n.Family), given, n.DroppingParticle, n.Suffix)
+	} else {
+		s = joinWords(n.Family, given, n.DroppingParticle, n.NonDroppingParticle, n.Suffix)
+	}
+	if opts.form == csl.NameShort {
+		s = joinWords(n.Family, n.NonDroppingParticle)
+		if demote == csl.DemoteNever {
+			s = joinParticle(n.NonDroppingParticle, n.Family)
+		}
+	}
+	return leaf(s)
 }
 
 // suffix renders a name suffix in display order.

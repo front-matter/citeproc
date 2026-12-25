@@ -44,7 +44,7 @@ func tidy(n *Node, punctInQuote bool) {
 		}
 		prev := ls[prevIdx]
 		if !prev.Verbatim && !next.Verbatim {
-			if punctInQuote && prev.Quote == 2 {
+			if punctInQuote && prev.Quote == 2 && !prev.stay {
 				moveIntoQuote(ls[:prevIdx], next)
 			}
 			joinLeaves(prev, next)

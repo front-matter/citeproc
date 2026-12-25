@@ -14,6 +14,10 @@ func (c *ctx) dateEl(d *csl.Date) *Node {
 		return nil
 	}
 	parts, delim := c.dateParts(d)
+	if c.sorting {
+		c.called(true)
+		return leaf(dateKey(date, parts))
+	}
 	var content *Node
 	switch {
 	case date.Literal != "" && date.Start.IsZero():
@@ -189,6 +193,10 @@ func (c *ctx) datePart(dp value.DatePart, season int, p *csl.DatePart) *Node {
 			return nil
 		}
 		s = c.year(dp.Year, p.Form)
+		if st := c.state(); st.YearSuffix > 0 && !c.suffixDone && c.e != nil && c.e.implicitYearSuffix() {
+			s += yearSuffix(st.YearSuffix)
+			c.suffixDone = true
+		}
 	case csl.PartMonth:
 		switch {
 		case dp.Month > 0:

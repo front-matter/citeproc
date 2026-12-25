@@ -2,6 +2,7 @@ package render
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/front-matter/citeproc/internal/csl"
 	"github.com/front-matter/citeproc/internal/locale"
@@ -36,11 +37,47 @@ type Cite struct {
 	Item     Item
 	Locator  string
 	Label    string // locator label; "page" if Locator is set and Label is empty
+	Prefix   string
+	Suffix   string
 	Position Position
 	NearNote bool
+	// FirstNote is the note number of the item's first citation, 0 if
+	// unknown.
+	FirstNote int
 	// CitationNumber is the item's number in the bibliography (1-based), 0
 	// if unknown.
 	CitationNumber int
+	// SuppressAuthor drops the first cs:names output (narrative "2000");
+	// AuthorOnly keeps only it ("Doe").
+	SuppressAuthor, AuthorOnly bool
+	// State is the item's disambiguation state, shared by all its cites;
+	// nil for none.
+	State *ItemState
+}
+
+// ItemState is an item's disambiguation state.
+type ItemState struct {
+	// AddNames is the number of names shown beyond et-al-use-first.
+	AddNames int
+	// Given maps a name's position in the first name list to its given
+	// name expansion: 1 for initials, 2 for the full given name.
+	Given map[int]int
+	// Disambiguate makes disambiguate="true" conditions true.
+	Disambiguate bool
+	// YearSuffix is the item's year-suffix, 1 for "a"; 0 for none.
+	YearSuffix int
+}
+
+// yearSuffix returns the letters for a year-suffix number: 1 → "a",
+// 26 → "z", 27 → "aa".
+func yearSuffix(n int) string {
+	var b []byte
+	for n > 0 {
+		n--
+		b = append([]byte{byte('a' + n%26)}, b...)
+		n /= 26
+	}
+	return string(b)
 }
 
 // Engine renders citations and bibliography entries for one style and
@@ -48,26 +85,64 @@ type Cite struct {
 type Engine struct {
 	Style  *csl.Style
 	Locale *locale.Chain
+
+	once     sync.Once
+	implicit bool // the style never renders year-suffix itself
+	numeric  bool // the style renders citation-number
 }
 
-// Citation renders a citation: each cite through the citation layout,
-// joined by the layout delimiter, inside the layout's affixes and
-// formatting.
-func (e *Engine) Citation(cites []Cite) *Node {
-	lay := e.Style.Citation.Layout
-	var parts []*Node
-	for i := range cites {
-		c := e.newCtx(cites[i].Item, &cites[i], false)
-		out := c.elements(lay.Children, "")
-		if out.empty() {
-			// citeproc-js's placeholder for a cite that renders nothing.
-			out = leaf("[CSL STYLE ERROR: reference with no printed form.]")
+// implicitYearSuffix reports whether year-suffixes are appended to the
+// first rendered year, because the style has no cs:text
+// variable="year-suffix".
+func (e *Engine) implicitYearSuffix() bool {
+	e.scan()
+	return e.implicit
+}
+
+// numericStyle reports whether the style renders citation-number, which
+// citeproc-js calls a numeric style.
+func (e *Engine) numericStyle() bool {
+	e.scan()
+	return e.numeric
+}
+
+// scan records which special variables the style renders.
+func (e *Engine) scan() {
+	e.once.Do(func() {
+		uses := false
+		check := func(el csl.Element) bool {
+			if t, ok := el.(*csl.Text); ok && t.Source == csl.TextVariable {
+				switch t.Name {
+				case "year-suffix":
+					uses = true
+				case "citation-number":
+					e.numeric = true
+				}
+			}
+			return true
 		}
-		parts = append(parts, out)
+		for _, m := range e.Style.Macros {
+			csl.Walk(m.Children, check)
+		}
+		if e.Style.Citation != nil {
+			csl.Walk(e.Style.Citation.Layout.Children, check)
+		}
+		if e.Style.Bibliography != nil {
+			csl.Walk(e.Style.Bibliography.Layout.Children, check)
+		}
+		e.implicit = !uses
+	})
+}
+
+// Citation renders a single citation on its own: no positions,
+// disambiguation or bibliography numbering beyond what cites carry. Use
+// Process for a document.
+func (e *Engine) Citation(cites []Cite) *Node {
+	ptrs := make([]*Cite, len(cites))
+	for i := range cites {
+		ptrs[i] = &cites[i]
 	}
-	out := c0(e).wrap(join(parts, lay.Delimiter), lay.Formatting, lay.Affixes, "", false)
-	tidy(out, e.Locale.PunctuationInQuote())
-	return out
+	return e.renderCitation(ptrs)
 }
 
 // Entry is a rendered bibliography entry. With second-field-align, First
@@ -77,10 +152,20 @@ type Entry struct {
 	First, Rest *Node
 }
 
-// BibEntry renders it through the bibliography layout.
+// BibEntry renders it on its own through the bibliography layout.
 func (e *Engine) BibEntry(it Item, num int) Entry {
+	ent := e.bibEntry(e.newCtx(it, &Cite{Item: it, CitationNumber: num}, true))
+	pq := e.Locale.PunctuationInQuote()
+	tidy(ent.First, pq)
+	tidy(ent.Rest, pq)
+	return ent
+}
+
+// bibEntry renders c's item through the bibliography layout, without
+// tidying punctuation (subsequent-author-substitute changes the tree
+// first).
+func (e *Engine) bibEntry(c *ctx) Entry {
 	lay := e.Style.Bibliography.Layout
-	c := e.newCtx(it, &Cite{Item: it, CitationNumber: num}, true)
 	var ent Entry
 	if e.Style.Bibliography.SecondFieldAlign != "" && len(lay.Children) > 1 {
 		ent.First = c.elements(lay.Children[:1], "")
@@ -95,9 +180,6 @@ func (e *Engine) BibEntry(it Item, num int) Entry {
 	} else {
 		ent.Rest = c.wrap(c.elements(lay.Children, ""), lay.Formatting, lay.Affixes, "", false)
 	}
-	pq := e.Locale.PunctuationInQuote()
-	tidy(ent.First, pq)
-	tidy(ent.Rest, pq)
 	return ent
 }
 
@@ -122,6 +204,26 @@ type ctx struct {
 	// subst is non-zero while a cs:substitute renders: every variable
 	// rendered then is suppressed for the rest of the entry.
 	subst int
+
+	// sorting renders a sort key: names family first, dates and numbers
+	// as fixed-width keys. sortKey holds the key's names overrides.
+	sorting bool
+	sortKey *csl.SortKey
+	// suffixDone records that the implicit year-suffix was written.
+	suffixDone bool
+	// namesDepth tracks nested cs:names (through cs:substitute); the
+	// outermost one's output is captured in firstNames.
+	namesDepth int
+	namesSeen  bool
+	firstNames *Node
+	// nameNodes are the nodes of the names of the first name list, and
+	// nameRecs the names they render (for disambiguation).
+	nameNodes []*Node
+	nameRecs  []nameRec
+	recording bool
+	// firstList is the first name list without its label, for
+	// subsequent-author-substitute.
+	firstList *Node
 	// inherit is the cs:names whose cs:name, cs:et-al and cs:label a
 	// shorthand cs:names in cs:substitute inherits.
 	inherit *csl.Names
@@ -171,6 +273,16 @@ func (c *ctx) variable(name string) string {
 			return itoa(c.cite.CitationNumber)
 		}
 		return ""
+	case "year-suffix":
+		if st := c.state(); st.YearSuffix > 0 {
+			return yearSuffix(st.YearSuffix)
+		}
+		return ""
+	case "first-reference-note-number":
+		if c.cite != nil && c.cite.FirstNote > 0 && !c.bib {
+			return itoa(c.cite.FirstNote)
+		}
+		return ""
 	}
 	return c.item.Var(name)
 }
@@ -185,6 +297,16 @@ func (c *ctx) shortVariable(name string) string {
 		return s
 	}
 	return c.variable(name)
+}
+
+var noState ItemState
+
+// state returns the cite's disambiguation state (never nil).
+func (c *ctx) state() *ItemState {
+	if c.cite == nil || c.cite.State == nil {
+		return &noState
+	}
+	return c.cite.State
 }
 
 func (c *ctx) names(name string) []value.Name {
