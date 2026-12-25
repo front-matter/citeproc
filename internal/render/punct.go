@@ -33,7 +33,7 @@ func isPunct(r rune) bool { _, ok := mergedPunct[r]; return ok }
 func tidy(n *Node, punctInQuote bool) {
 	var ls []*Node
 	n.leaves(func(l *Node) { ls = append(ls, l) })
-	prevIdx := -1
+	prevIdx, quoteIdx := -1, -1
 	for i, next := range ls {
 		if next.Text == "" {
 			continue
@@ -48,18 +48,30 @@ func tidy(n *Node, punctInQuote bool) {
 				moveIntoQuote(ls[:prevIdx], next)
 			}
 			joinLeaves(prev, next)
+			// A merge right after a closing quotation mark ("”:" and
+			// "!" → "”!") may leave movable punctuation there.
+			if punctInQuote && quoteIdx >= 0 && quoteIdx == prevIdx-1 {
+				moveIntoQuote(ls[:quoteIdx], prev)
+			}
 		}
 		if next.Text != "" {
+			if prev.Quote == 2 && !prev.stay {
+				quoteIdx = prevIdx
+			} else {
+				quoteIdx = -1
+			}
 			prevIdx = i
 		}
 	}
 }
 
-// moveIntoQuote moves a leading period or comma of next to the end of the
-// last leaf inside the quotation marks (the last non-empty leaf of inner).
+// moveIntoQuote moves a leading period, comma, exclamation or question
+// mark of next to the end of the last leaf inside the quotation marks (the
+// last non-empty leaf of inner), as citeproc-js does.
 func moveIntoQuote(inner []*Node, next *Node) {
 	r, size := utf8.DecodeRuneInString(next.Text)
-	if r != '.' && r != ',' {
+	movable := r == '.' || r == ',' || r == '!' || r == '?'
+	if !movable && r != ':' && r != ';' {
 		return
 	}
 	for k := len(inner) - 1; k >= 0; k-- {
@@ -68,6 +80,15 @@ func moveIntoQuote(inner []*Node, next *Node) {
 			continue
 		}
 		if in.Quote == 1 {
+			return
+		}
+		if !movable {
+			// A colon or semicolon stays outside, unless the quoted
+			// text's own punctuation absorbs it ("“Why?”:" → "“Why?”").
+			p, _ := utf8.DecodeLastRuneInString(in.Text)
+			if m, ok := mergedPunct[p][r]; ok && m == string(p) {
+				next.Text = next.Text[size:]
+			}
 			return
 		}
 		next.Text = next.Text[size:]
@@ -88,8 +109,11 @@ func joinLeaves(prev, next *Node) {
 	first, fsize := utf8.DecodeRuneInString(next.Text)
 	if unicode.IsSpace(last) {
 		switch {
+		case first == '\n' || last == '\n':
+			// A line break is kept: styles use "&#x0A;" delimiters and
+			// values to lay out blocks.
 		case unicode.IsSpace(first):
-			next.Text = strings.TrimLeftFunc(next.Text, unicode.IsSpace)
+			next.Text = strings.TrimLeftFunc(next.Text, func(r rune) bool { return unicode.IsSpace(r) && r != '\n' })
 			return
 		case first == '.' || first == ',' || first == ']' || first == ')':
 			prev.Text = strings.TrimRightFunc(prev.Text, unicode.IsSpace)

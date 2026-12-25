@@ -535,7 +535,7 @@ func joinParticle(particle, name string) string {
 	case name == "":
 		return particle
 	}
-	if endsJoining(particle) {
+	if endsJoining(particle) || strings.HasSuffix(particle, " ") {
 		return particle + name
 	}
 	return particle + " " + name

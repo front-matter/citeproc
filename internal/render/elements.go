@@ -422,7 +422,16 @@ func (c *ctx) label(l *csl.Label) *Node {
 }
 
 // isPlural decides a contextual label's number from the variable's value.
+// As in citeproc-js, "and", "&" and the locale's "and" term separate
+// numbers like a comma ("213 and 235" takes "pages").
 func (c *ctx) isPlural(variable, s string) bool {
+	seps := []string{" and ", " & "}
+	if and := c.term("and", csl.FormLong, false); and != "" && and != "and" {
+		seps = append(seps, " "+and+" ")
+	}
+	for _, sep := range seps {
+		s = strings.ReplaceAll(s, sep, ", ")
+	}
 	if variable == "page" || variable == "locator" && (c.cite.Label == "" || c.cite.Label == "page") {
 		if pr, err := value.ParsePageRanges(s); err == nil {
 			return pr.IsPlural()

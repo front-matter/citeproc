@@ -93,6 +93,7 @@ func TestPageRangesMethods(t *testing.T) {
 		{"12-12", "12", false},
 		{"12, 15", "12", true},
 		{"S10-15", "S10", true},
+		{`327\-30`, "327", false}, // an escaped hyphen is not a range
 	}
 	for _, tt := range tests {
 		pr, err := ParsePageRanges(tt.in)

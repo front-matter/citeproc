@@ -190,14 +190,21 @@ func (c *ctx) sortValue(k *csl.SortKey) sortValue {
 
 // sortText prepares text for collation as citeproc-js does: punctuation
 // and quotation marks are dropped ("“Title”", "[F]linders"), and runs of
-// spaces collapse. Sort keys of dates and numbers ("+000000002000")
-// keep their sign.
+// spaces collapse. An apostrophe after a letter is kept ("d’Wander" sorts
+// before "de’ Frinkle"); one starting a word is not ("’t Horvath" sorts
+// under T). Sort keys of dates and numbers ("+000000002000") keep their
+// sign.
 func sortText(s string) string {
 	var b strings.Builder
 	space := false
+	letter := false // the last rune written is a letter
 	for _, r := range s {
 		switch {
+		case (r == '\'' || r == '’') && letter && !space:
+			b.WriteRune('’')
+			letter = false
 		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '+' || r == '-':
+			letter = unicode.IsLetter(r)
 			if space && b.Len() > 0 {
 				b.WriteByte(' ')
 			}
@@ -205,6 +212,8 @@ func sortText(s string) string {
 			b.WriteRune(r)
 		case unicode.IsSpace(r) || r == ',' || r == '.' || r == ';' || r == ':':
 			space = true
+		default:
+			letter = false
 		}
 	}
 	return b.String()

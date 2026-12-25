@@ -63,6 +63,11 @@ func TestTidy(t *testing.T) {
 		{"punctuation into quotes", seq(quoted("Title"), leaf(". Next")), true, "“Title.” Next"},
 		{"merge inside quotes", seq(quoted("Why?"), leaf(".")), true, "“Why?”"},
 		{"punctuation outside quotes", seq(quoted("Title"), leaf(".")), false, "“Title”."},
+		{"line break kept", seq(leaf("A\n"), leaf("\nB")), false, "A\n\nB"},
+		{"exclamation into quotes", seq(quoted("Wow"), leaf("! Next")), true, "“Wow!” Next"},
+		{"colon stays outside quotes", seq(quoted("Title"), leaf(": Next")), true, "“Title”: Next"},
+		{"colon absorbed by quoted question mark", seq(quoted("Why?"), leaf(": Next")), true, "“Why?” Next"},
+		{"merge after quote moves inside", seq(quoted("Title"), leaf(":"), leaf("! Next")), true, "“Title!” Next"},
 		{"verbatim kept", seq(&Node{Text: "https://x.org/a.", Verbatim: true}, leaf(".")), false, "https://x.org/a.."},
 	}
 	for _, tt := range tests {
@@ -87,6 +92,8 @@ func TestApplyCase(t *testing.T) {
 		{"UK", csl.CaseTitle, "UK"},
 		{"on the iPhone", csl.CaseTitle, "On the iPhone"},
 		{"the end of", csl.CaseTitle, "The End Of"},
+		{"saline solution of β-carotine", csl.CaseTitle, "Saline Solution of β-Carotine"},
+		{"x marks the spot", csl.CaseTitle, "X Marks the Spot"},
 		{"hello world", csl.CaseCapitalizeFirst, "Hello world"},
 		{"hello world", csl.CaseCapitalizeAll, "Hello World"},
 		{"Hello World", csl.CaseLowercase, "hello world"},

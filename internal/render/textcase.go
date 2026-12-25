@@ -181,6 +181,11 @@ func titleCase(rs []rune, protect []bool) {
 		if stop && k > 0 && k < len(ws)-1 && !afterColon(rs, ws[k-1].end, w.start) {
 			continue
 		}
+		// As citeproc-js, a one-letter word is left alone unless it
+		// starts the title or a subtitle ("07-x", "Shafi`i", "β-carotine").
+		if w.end-w.start == 1 && k > 0 && !afterColon(rs, ws[k-1].end, w.start) {
+			continue
+		}
 		rs[w.start] = unicode.ToUpper(rs[w.start])
 	}
 }

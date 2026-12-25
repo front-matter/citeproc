@@ -27,7 +27,9 @@ func TestSortText(t *testing.T) {
 		{"Doe,  Jane", "Doe Jane"},
 		{"  spaced  ", "spaced"},
 		{"+000000002000", "+000000002000"},
-		{"l’Homme", "lHomme"},
+		{"l’Homme", "l’Homme"},
+		{"’t Horvath", "t Horvath"},
+		{"d'Wander", "d’Wander"},
 		{"", ""},
 	}
 	for _, tt := range tests {

@@ -146,9 +146,11 @@ func (pr PageRanges) IsPlural() bool {
 	count := 0
 	for _, p := range pr.Parts {
 		switch p.Kind {
-		case SinglePage:
+		case SinglePage, EscapedRange:
+			// "327\-30" is one page label with a hyphen, not a range,
+			// as in citeproc-js.
 			count++
-		case PageRange, EscapedRange:
+		case PageRange:
 			if p.Start.String() != p.End.String() {
 				return true
 			}
