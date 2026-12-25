@@ -95,6 +95,20 @@ func TestRenderStyleFile(t *testing.T) {
 	}
 }
 
+func TestRenderUnknownKey(t *testing.T) {
+	var out, errs bytes.Buffer
+	opts := RenderOptions{Style: "apa", Format: "text", Cites: []string{"nope; roe1999"}}
+	if err := Render(&out, &errs, strings.NewReader(items), opts); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out.String(), "(Roe, 1999)\n") {
+		t.Errorf("output = %q", out.String())
+	}
+	if want := `warning: citation "nope; roe1999": no item with key "nope"`; !strings.Contains(errs.String(), want) {
+		t.Errorf("stderr = %q", errs.String())
+	}
+}
+
 func TestRenderWarnings(t *testing.T) {
 	var out, errs bytes.Buffer
 	in := `[{"id": "a", "type": "book", "title": "T"}, {"title": "no id"}]`
@@ -117,7 +131,6 @@ func TestRenderErrors(t *testing.T) {
 		{"unknown style", items, RenderOptions{Style: "chicago"}, true},
 		{"empty key", items, RenderOptions{Style: "apa", Cites: []string{"doe2020;"}}, true},
 		{"missing style file", items, RenderOptions{Style: filepath.Join(t.TempDir(), "no.csl")}, false},
-		{"unknown key", items, RenderOptions{Style: "apa", Cites: []string{"nope"}}, false},
 		{"invalid JSON", `{`, RenderOptions{Style: "apa"}, false},
 	}
 	for _, tt := range tests {

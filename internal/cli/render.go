@@ -95,6 +95,9 @@ func Render(stdout, stderr io.Writer, in io.Reader, opts RenderOptions) error {
 		if err != nil {
 			return fmt.Errorf("citation %q: %w", spec, err)
 		}
+		for _, k := range rc.Missing {
+			warnings = append(warnings, fmt.Sprintf("citation %q: no item with key %q", spec, k))
+		}
 		cites = append(cites, rc)
 	}
 	if len(opts.Cites) == 0 || opts.All {

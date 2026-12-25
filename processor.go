@@ -93,16 +93,28 @@ func NewProcessor(style *Style, items *Items, opts Options) (*Processor, error) 
 
 // RenderedCitation is the result of a citation registered with Cite.
 type RenderedCitation struct {
+	// Missing lists the keys of the citation's items that are not in the
+	// Items set, in citation order. They are left out of the output; a
+	// caller can show them as Pandoc does ("**doe2020?**") and warn.
+	Missing []string
+
 	p     *Processor
 	index int
 }
 
 // Cite registers a citation. Its output is available from the returned
-// value once all citations are registered.
+// value once all citations are registered. Items whose keys are unknown
+// are left out and listed in RenderedCitation.Missing; if none is known,
+// the citation renders as "".
 func (p *Processor) Cite(c Citation) (*RenderedCitation, error) {
 	in := render.CitationInput{NoteNumber: c.NoteNumber}
+	var missing []string
 	for _, ci := range c.Items {
 		it, err := p.items.Lookup(ci.Key)
+		if errors.Is(err, ErrUnknownItem) {
+			missing = append(missing, ci.Key)
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -114,7 +126,7 @@ func (p *Processor) Cite(c Citation) (*RenderedCitation, error) {
 	}
 	p.inputs = append(p.inputs, in)
 	p.result = nil
-	return &RenderedCitation{p: p, index: len(p.inputs) - 1}, nil
+	return &RenderedCitation{Missing: missing, p: p, index: len(p.inputs) - 1}, nil
 }
 
 // Nocite adds items to the bibliography without citing them. The key "*"

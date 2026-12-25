@@ -568,6 +568,9 @@ func sentencePrefix(p string) bool {
 // renderCitation renders a citation's cites, grouping and collapsing them
 // as the style asks, inside the layout's affixes and formatting.
 func (e *Engine) renderCitation(cites []*Cite) *Node {
+	if len(cites) == 0 {
+		return nil // every key was unknown
+	}
 	cit := e.Style.Citation
 	lay := cit.Layout
 	var body *Node

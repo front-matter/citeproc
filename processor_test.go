@@ -182,8 +182,25 @@ func TestProcessorNocite(t *testing.T) {
 
 func TestProcessorUnknownKey(t *testing.T) {
 	p := newProcessor(t, "apa")
-	if _, err := p.Cite(cite(citeproc.CitationItem{Key: "nope"})); !errors.Is(err, citeproc.ErrUnknownItem) {
-		t.Errorf("Cite: err = %v, want ErrUnknownItem", err)
+	mixed, err := p.Cite(cite(citeproc.CitationItem{Key: "nope"}, citeproc.CitationItem{Key: "smith2001"}, citeproc.CitationItem{Key: "gone"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	none, err := p.Cite(cite(citeproc.CitationItem{Key: "nope"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(mixed.Missing, " "); got != "nope gone" {
+		t.Errorf("Missing = %q", got)
+	}
+	if got := mixed.Format(citeproc.Text); got != "(Smith et al., 2001)" {
+		t.Errorf("mixed = %q", got)
+	}
+	if got := none.Format(citeproc.HTML); got != "" {
+		t.Errorf("all unknown = %q, want empty", got)
+	}
+	if n := len(p.Bibliography().Entries); n != 1 {
+		t.Errorf("%d entries, want 1", n)
 	}
 	if err := p.Nocite("nope"); !errors.Is(err, citeproc.ErrUnknownItem) {
 		t.Errorf("Nocite: err = %v, want ErrUnknownItem", err)
