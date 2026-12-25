@@ -68,3 +68,48 @@ The worst case for disambiguation is many items that render alike: 100
 books by the same eight authors in the same year take 68 ms with APA and
 183 ms with MLA, which adds titles. A Hugo page cites far fewer items, so
 neither is a concern for the spike.
+
+## Rendering (day 6)
+
+Apple M1 Pro, Go 1.27.5, darwin/arm64. Median of 5 runs of
+`go test -run '^$' -bench 'Citation$|Bibliography200' -benchmem .`
+(`processor_test.go`). `BenchmarkCitation` is a document with one
+citation; `BenchmarkBibliography200` cites 200 synthetic items once each
+and renders all citations and the bibliography as HTML. Each run includes
+`NewProcessor`.
+
+| Benchmark | Before | After | Memory after | Allocations after |
+|---|---:|---:|---:|---:|
+| One citation, APA | 241 µs | **117 µs** | 71 KB | 835 |
+| One citation, Vancouver | 94 µs | 66 µs | 52 KB | 437 |
+| One citation, MLA | 99 µs | 69 µs | 50 KB | 436 |
+| 200 entries, APA | 26 ms | **18 ms** | 9.9 MB | 200k |
+| 200 entries, Vancouver | 8.2 ms | 6.9 ms | 4.9 MB | 76k |
+| 200 entries, MLA | 52 ms | **30 ms** | 21 MB | 350k |
+
+The profile found three hot spots, now fixed:
+
+- A `strings.Replacer` built for every rendered name (typographic
+  apostrophes): 74% of MLA's allocations. It is now `strings.ReplaceAll`.
+- Global given-name disambiguation rendered every cite three times and
+  built a 64-entry map for each try. It now renders the expanded forms only
+  for cites whose names clash, and `ItemState.GivenAll` replaces the map.
+- Checking which sort keys render a date re-walked APA's macros on every
+  `Process`; it is now memoized. Embedded locales are cached by name, so a
+  new `Processor` no longer re-reads and hashes `locales-en-US.xml`.
+
+What remains is spread over rendering itself (building and tidying the
+output tree). For Hugo, a page with a handful of citations costs well under
+a millisecond, and a 200-entry bibliography page 7–30 ms.
+
+## Fuzzing (day 6)
+
+One run each, two workers per target, on the same machine; no failures.
+
+| Target | Package | Duration | Inputs |
+|---|---|---:|---:|
+| `FuzzParseStyle` | `internal/csl` | 10 min | 3.5M |
+| `FuzzParseItems` | `citeproc` | 5 min | 4.1M |
+| `FuzzProcessor` | `citeproc` | 5 min | 2.1M |
+| `FuzzNormalize` (names) | `internal/value` | 5 min | 16.4M |
+| `FuzzParseRawDate` | `internal/value` | 5 min | 21.5M |

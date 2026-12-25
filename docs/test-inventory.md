@@ -274,5 +274,7 @@ decision for the Go port.
    still are): 657 pass, 42 fail, 146 skipped. That includes all 511 of
    hayagriva's passes, plus 146 it fails.
 3. ~~**Day 6:**~~ Reached on day 5: all 179 fixtures in
-   `testdata/apa-target.txt` pass (target: 144), and `testdata/pass.txt`
-   lists 678 fixtures (657 suite, 9 hayagriva, 12 APA).
+   `testdata/apa-target.txt` pass (target: 144). Day 6 fixed 11 more
+   (plurals, punctuation around quotes, line breaks, title case, particle
+   sorting): 668 pass, 31 fail, 146 skipped, and `testdata/pass.txt` lists
+   689 fixtures (668 suite, 9 hayagriva, 12 APA).

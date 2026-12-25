@@ -60,7 +60,7 @@ neither needs a checkout.
 
 Like hayagriva's harness, the runner compares citations as plain text and
 bibliographies as citeproc-js HTML (`&#38;` read as `&`). At the pinned
-commits, 657 fixtures pass, 42 fail and 146 are skipped.
+commits, 668 fixtures pass, 31 fail and 146 are skipped.
 
 The runner applies hayagriva's skip rules (`internal/testsuite/skip.go`), so
 its counts compare with hayagriva's, with one exception: cite prefixes and
