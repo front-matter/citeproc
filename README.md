@@ -6,11 +6,15 @@
 
 citeproc is a [Citation Style Language](http://citationstyles.org/) (CSL) 1.0.2 cite processor written in Go. It renders citations and bibliographies from CSL-JSON items (as exported by Zotero) as HTML compatible with citeproc-js, or as plain text.
 
-The library is pre-release. APA 7 is the verified style: citeproc passes 844 of the 845 fixtures of the official CSL test suite (the other needs a citeproc-js plugin), and APA in German (de-DE) is checked against German APA 7 guides. MLA, Vancouver and other styles render, but are not yet verified. See [docs/spike-report.md](docs/spike-report.md) for the current state and the plan to the first release.
+v0.2.0 is the first working release; the API may still change before v1.0. citeproc passes 844 of the 845 fixtures of the official CSL test suite (the other needs a citeproc-js plugin). APA 7 is the verified style, in English and in German (checked against German APA 7 guides). MLA, Vancouver and other styles render, but are not yet verified. See the [changelog](CHANGELOG.md) and [docs/spike-report.md](docs/spike-report.md) for known gaps.
 
 ## Usage
 
 ### Library
+
+```bash
+go get github.com/front-matter/citeproc   # requires Go 1.27
+```
 
 ```go
 style, err := citeproc.LoadStyle(citeproc.Styles(), "apa") // or citeproc.ParseStyle(data)
@@ -49,13 +53,14 @@ Citeproc is a single Go binary, available for download from the [releases page](
 To install citeproc on macOS using [Homebrew](https://brew.sh/), run:
 
 ```bash
-brew tap front-matter/citeproc
-brew install citeproc
+brew install --cask front-matter/citeproc/citeproc
 ```
+
+The binaries are not signed, so the cask removes macOS's quarantine flag from the installed binary. Users of the earlier formula (v0.1.x) should run `brew uninstall citeproc` first.
 
 ### Go
 
-To install citeproc using Go, run:
+To install citeproc using Go 1.27 or later, run:
 
 ```bash
 go install github.com/front-matter/citeproc/cmd/citeproc@latest

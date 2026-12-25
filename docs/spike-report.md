@@ -236,7 +236,7 @@ stable enough for the goldmark extension, and the docs are complete.
 | Lift the obsolete skip rules (HTML and notes in input, date ranges), and compare citations as HTML; fix what that exposes | 3–4 days |
 | Links in HTML output (`link-bibliography`), rich text in names | 1 day |
 | ~~de-DE APA check against real examples~~ (done) | 1 day |
-| Release: README, package docs and examples, changelog, goreleaser, and make `Styles`/`Locales` functions | 1 day |
+| ~~Release: README, package docs and examples, changelog, goreleaser, and make `Styles`/`Locales` functions~~ (done) | 1 day |
 | **Total** | **8–10 days** |
 
 After v0.2, following [hugo-citations.md](hugo-citations.md) §5:

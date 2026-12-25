@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project uses [Semantic Versioning](https://semver.org/). Before v1.0.0, minor
+versions may change the API.
+
+## [0.2.0] - 2026-12-25
+
+The first working release. Versions 0.1.x were placeholders without a
+processor.
+
+### Added
+
+- A CSL 1.0.2 processor as a Go library. Its design ports the Rust crate
+  [hayagriva](https://github.com/typst/hayagriva), and its output follows
+  [citeproc-js](https://github.com/Juris-M/citeproc-js).
+  - `LoadStyle` and `ParseStyle` load CSL styles. Parsed styles and locales
+    are cached by content.
+  - `ParseItems` decodes CSL-JSON as exported by Zotero and Better BibTeX.
+    It accepts numbers written as strings and string date parts, and it
+    reads Zotero's notes in the Extra field. Problems that don't stop
+    decoding are reported by `Items.Warnings`.
+  - `NewProcessor`, `Processor.Cite`, `Processor.Nocite` and
+    `Processor.Bibliography` render one document's citations and its
+    bibliography as citeproc-js-compatible HTML or as plain text.
+  - Sorting, disambiguation (adding names, given names and year suffixes,
+    and the `disambiguate` condition), cite grouping and collapsing,
+    positions ("ibid", subsequent, near-note), citation labels and
+    trigraphs, and subsequent-author substitution.
+  - Sorting is locale-aware, using `golang.org/x/text/collate`.
+  - `Citation.Narrative` renders "Doe (2020)" as one citation.
+  - `Processor.ParseLocator` splits "pp. 3-5, emphasis added" into a label,
+    a locator and a suffix, using the locale's terms.
+  - `RenderedCitation.Missing` lists unknown keys instead of failing the
+    citation.
+  - `Options.CiteLink` links each cite to its bibliography entry in HTML.
+    `Options.LinkURLs` links URLs, DOIs, PMIDs and PMCIDs.
+- Embedded styles (`Styles()`): APA 7, MLA and Vancouver. Embedded locales
+  (`Locales()`): en-US, de-DE and es-ES. Any other style or locale
+  directory can be passed in.
+- The `citeproc render` command reads CSL-JSON and writes citations and a
+  bibliography. It has `--style`, `--locale`, `--cite`, `--all`, `--format`
+  (html or text) and `--output json`.
+- Conformance:
+  - 844 of the 845 fixtures of the official CSL test suite pass. The other
+    one needs a citeproc-js plugin.
+  - APA 7 goldens, in English and in German, pass. The German ones are
+    checked against German APA 7 guides.
+  - CI keeps every passing fixture passing.
+
+### Changed
+
+- The module root is now an importable library package. The command moved
+  to `cmd/citeproc`.
+- Requires Go 1.27, the version Hugo requires.
+- Homebrew installs citeproc as a cask instead of a formula.
+
+[0.2.0]: https://github.com/front-matter/citeproc/compare/v0.1.8...v0.2.0
