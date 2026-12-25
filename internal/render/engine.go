@@ -304,9 +304,12 @@ func (c *ctx) shortVariable(name string) string {
 	return c.variable(name)
 }
 
+// noState is the state of cites without one. It is shared between
+// goroutines, so it must never be written: only the disambiguation pass
+// writes state, and it writes Cite.State directly.
 var noState ItemState
 
-// state returns the cite's disambiguation state (never nil).
+// state returns the cite's disambiguation state (never nil) for reading.
 func (c *ctx) state() *ItemState {
 	if c.cite == nil || c.cite.State == nil {
 		return &noState

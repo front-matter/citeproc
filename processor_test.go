@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/front-matter/citeproc"
@@ -398,5 +399,54 @@ func BenchmarkBibliography200(b *testing.B) {
 				_ = p.Bibliography().Format(citeproc.HTML)
 			}
 		})
+	}
+}
+
+// TestProcessorConcurrent renders the same document in parallel with
+// processors that share one Style and one Items, as Hugo renders pages.
+// Run with -race.
+func TestProcessorConcurrent(t *testing.T) {
+	items := benchItems(t, 50)
+	st, err := citeproc.LoadStyle(citeproc.Styles, "apa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	render := func() (string, error) {
+		p, err := citeproc.NewProcessor(st, items, citeproc.Options{})
+		if err != nil {
+			return "", err
+		}
+		var b strings.Builder
+		for i := range 50 {
+			c, err := p.Cite(citeproc.Citation{Items: []citeproc.CitationItem{{Key: fmt.Sprintf("item%d", i)}}})
+			if err != nil {
+				return "", err
+			}
+			defer func() { b.WriteString(c.Format(citeproc.HTML)) }()
+		}
+		b.WriteString(p.Bibliography().Format(citeproc.HTML))
+		return b.String(), nil
+	}
+	want, err := render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for range 8 {
+		wg.Go(func() {
+			got, err := render()
+			if err == nil && got != want {
+				err = errors.New("output differs between goroutines")
+			}
+			errs <- err
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Error(err)
+		}
 	}
 }
