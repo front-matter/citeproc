@@ -155,7 +155,7 @@ func TestParseItemsErrors(t *testing.T) {
 
 func TestParseItemsWarnings(t *testing.T) {
 	items := parseItemsString(t, `[
-		{"id": "a", "type": "billet", "issued": {"date-parts": [[2000, 17]]}},
+		{"id": "a", "type": "billet", "issued": {"date-parts": [[2000, 25]]}},
 		{"id": "b", "type": "book", "issued": {"date-parts": [["x"]]}, "author": 5,
 		 "title": "First", "title": "Second"},
 		{"id": "a", "type": "book"},
@@ -169,7 +169,7 @@ func TestParseItemsWarnings(t *testing.T) {
 		got = append(got, w.Error())
 	}
 	want := []string{
-		`line 2: item 0 ("a"): issued: invalid date-parts [[2000, 17]]`,
+		`line 2: item 0 ("a"): issued: invalid date-parts [[2000, 25]]`,
 		`line 2: item 0 ("a"): type: unknown item type "billet"`,
 		`line 3: item 1 ("b"): issued: invalid number "x" in date-parts`,
 		`line 4: item 1 ("b"): title: field appears more than once; the first is used`,

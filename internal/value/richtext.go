@@ -68,10 +68,52 @@ func ParseRichText(s string) []Span {
 		}
 		return []Span{{Text: s}}
 	}
-	toks := tokenizeRich(s)
+	return spansOf(matchRich(s))
+}
 
-	// Match opening and closing tags with a stack. Tokens left unmatched
-	// are turned back into text.
+// RichNode is a node of a parsed rich-text string: text, or a tag with
+// its format and children.
+type RichNode struct {
+	Text     string
+	Format   Format // 0 for text
+	Children []RichNode
+}
+
+// ParseRichTree parses a CSL-JSON string into a tree of tags and text, by
+// the rules of ParseRichText. Unlike ParseRichText it keeps the nesting,
+// so "<i>a <i>b</i></i>" has an italic tag inside another.
+func ParseRichTree(s string) []RichNode {
+	if !strings.Contains(s, "<") {
+		if s == "" {
+			return nil
+		}
+		return []RichNode{{Text: s}}
+	}
+	root := &RichNode{}
+	stack := []*RichNode{root}
+	for _, t := range matchRich(s) {
+		top := stack[len(stack)-1]
+		switch {
+		case !t.tag || !t.matched:
+			if n := len(top.Children); n > 0 && top.Children[n-1].Format == 0 {
+				top.Children[n-1].Text += t.text
+			} else {
+				top.Children = append(top.Children, RichNode{Text: t.text})
+			}
+		case t.open:
+			top.Children = append(top.Children, RichNode{Format: t.format})
+			stack = append(stack, &top.Children[len(top.Children)-1])
+		default:
+			stack = stack[:len(stack)-1]
+		}
+	}
+	return root.Children
+}
+
+// matchRich tokenizes s and matches opening and closing tags with a
+// stack. Tags left unmatched are turned back into text.
+func matchRich(s string) []richToken {
+	toks := tokenizeRich(s)
 	var stack []int
 	for i := range toks {
 		t := &toks[i]
@@ -99,7 +141,10 @@ func ParseRichText(s string) []Span {
 		t.matched = true
 		stack = stack[:j]
 	}
+	return toks
+}
 
+func spansOf(toks []richToken) []Span {
 	var spans []Span
 	var formats []Format // one per open matched tag
 	current := func() Format {

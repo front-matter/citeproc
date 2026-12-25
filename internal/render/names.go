@@ -157,6 +157,11 @@ func (c *ctx) substitute(n *csl.Names) *Node {
 		if !out.empty() {
 			return out
 		}
+		if t, ok := el.(*csl.Text); ok && t.Source == csl.TextTerm {
+			// A term ends the substitution even if it is empty, as in
+			// citeproc-js.
+			return nil
+		}
 	}
 	return nil
 }
@@ -259,7 +264,7 @@ func (c *ctx) nameLabel(l *csl.Label, term string, plural bool) *Node {
 	if l.StripPeriods {
 		stripPeriods(content)
 	}
-	applyCase(content, l.TextCase, c.english)
+	applyCase(content, l.TextCase, c.english, c.special)
 	return c.wrap(content, l.Formatting, l.Affixes, "", false)
 }
 
@@ -342,9 +347,19 @@ func (c *ctx) nameList(ns []value.Name, opts nameOpts, el *csl.Names) *Node {
 				if opts.and == csl.AndText {
 					andTerm = c.term("and", csl.FormLong, false)
 				}
-				if precedes(opts.delimPrecedesLast, inverted[i-1], shown >= 3) {
+				pre := precedes(opts.delimPrecedesLast, inverted[i-1], shown >= 3)
+				switch {
+				case !startsRomanesque(andTerm):
+					// citeproc-js puts no spaces around a term in other
+					// scripts ("תפוחו\u2008תפוז"), and a delimiter only
+					// when it is always wanted.
+					if pre && opts.delimPrecedesLast == csl.DelimiterAlways {
+						andTerm = opts.delim + andTerm
+					}
+					parts = append(parts, leaf(andTerm))
+				case pre:
 					parts = append(parts, leaf(opts.delim+andTerm+" "))
-				} else {
+				default:
 					parts = append(parts, leaf(" "+andTerm+" "))
 				}
 			default:
@@ -356,11 +371,16 @@ func (c *ctx) nameList(ns []value.Name, opts nameOpts, el *csl.Names) *Node {
 	if trunc {
 		if opts.etAlUseLast && len(ns)-shown >= 2 {
 			parts = append(parts, leaf(opts.delim+"… "), c.name(ns[len(ns)-1], opts, nameEl, opts.sortOrder == csl.SortOrderAll))
-		} else if etAl := c.etAl(el); etAl != nil {
+		} else if etAl, text := c.etAl(el); etAl != nil {
+			sep := " "
 			if precedes(opts.delimPrecedesEtAl, inverted[shown-1], shown >= 2) {
-				parts = append(parts, leaf(opts.delim))
-			} else {
-				parts = append(parts, leaf(" "))
+				sep = opts.delim
+			}
+			if sep == " " && !startsRomanesque(text) {
+				sep = "" // "Zither等", as citeproc-js does
+			}
+			if sep != "" {
+				parts = append(parts, leaf(sep))
 			}
 			parts = append(parts, etAl)
 		}
@@ -372,7 +392,34 @@ func (c *ctx) nameList(ns []value.Name, opts nameOpts, el *csl.Names) *Node {
 	return list
 }
 
-func (c *ctx) etAl(el *csl.Names) *Node {
+// startsRomanesque reports whether a term starts with a letter of a
+// script that separates words with spaces, using citeproc-js's
+// STARTSWITH_ROMANESQUE_REGEXP. It leaves out the Hebrew letter vav
+// (U+05D5), which is written joined to the next word.
+func startsRomanesque(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	switch {
+	case r == '&', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+		return true
+	case r == 0x05D5:
+		return false
+	}
+	for _, rg := range romanesqueRanges {
+		if r >= rg[0] && r <= rg[1] {
+			return true
+		}
+	}
+	return false
+}
+
+var romanesqueRanges = [][2]rune{
+	{0x00C0, 0x017F}, {0x0218, 0x021B}, {0x0370, 0x03FF}, {0x0400, 0x052F},
+	{0x0590, 0x05FF}, {0x0600, 0x06FF}, {0x0E01, 0x0E5B}, {0x1F00, 0x1FFF},
+	{0x200C, 0x200E}, {0x202A, 0x202E},
+}
+
+// etAl returns the et-al term node and its text.
+func (c *ctx) etAl(el *csl.Names) (*Node, string) {
 	term := "et-al"
 	var f csl.Formatting
 	if el != nil && el.EtAl != nil {
@@ -381,7 +428,8 @@ func (c *ctx) etAl(el *csl.Names) *Node {
 		}
 		f = el.EtAl.Formatting
 	}
-	return c.wrap(leaf(c.term(term, csl.FormLong, false)), f, csl.Affixes{}, "", false)
+	text := c.term(term, csl.FormLong, false)
+	return c.wrap(leaf(text), f, csl.Affixes{}, "", false), text
 }
 
 // nameRec is a name of an entry's first name list, as rendered.
@@ -423,14 +471,14 @@ func (c *ctx) name(n value.Name, opts nameOpts, el *csl.Name, inverted bool) *No
 	if !romanesque(n.Family + n.Given) {
 		// Names in scripts without spaces between words (Chinese,
 		// Japanese, Korean) render family name first without a space.
-		fam := c.namePart(leaf(n.Family), famPart)
+		fam := c.namePart(c.nameText(n.Family), famPart)
 		if opts.form == csl.NameShort || n.Given == "" {
 			return fam
 		}
-		return seq(fam, c.namePart(leaf(n.Given), givPart))
+		return seq(fam, c.namePart(c.nameText(n.Given), givPart))
 	}
 	n = typographicApostrophes(n)
-	given := n.Given
+	given := value.PlainText(n.Given)
 	if opts.initializeWith != nil && given != "" && n.Family != "" {
 		given = value.Initialize(given, *opts.initializeWith, opts.initialize, c.style.InitializeWithHyphen)
 	}
@@ -439,28 +487,28 @@ func (c *ctx) name(n value.Name, opts nameOpts, el *csl.Name, inverted bool) *No
 		demote = csl.DemoteDisplayAndSort
 	}
 	if opts.form == csl.NameShort || given == "" && n.DroppingParticle == "" {
-		fam := c.namePart(leaf(joinParticle(n.NonDroppingParticle, n.Family)), famPart)
+		fam := c.namePartAffixes(c.particleFamily(n.NonDroppingParticle, n.Family, famPart), famPart)
 		if opts.form == csl.NameShort {
 			return fam
 		}
 		if given == "" && !inverted {
-			return seq(c.namePart(leaf(n.DroppingParticle), givPart), fam, c.suffix(n))
+			return seq(c.namePart(c.nameText(n.DroppingParticle), givPart), fam, c.suffix(n))
 		}
 	}
 	if !inverted {
-		// As in citeproc-js, the family name-part's formatting covers the
-		// non-dropping particle and the family name; its affixes also
-		// enclose the dropping particle and the suffix.
-		fam := c.namePartFormat(leaf(joinParticle(n.NonDroppingParticle, n.Family)), famPart)
+		// As in citeproc-js, the family name-part's formatting applies to
+		// the non-dropping particle and the family name, each on its own;
+		// its affixes also enclose the dropping particle and the suffix.
+		fam := c.particleFamily(n.NonDroppingParticle, n.Family, famPart)
 		var drop *Node
 		if n.DroppingParticle != "" {
-			drop = leaf(n.DroppingParticle)
+			drop = c.nameText(n.DroppingParticle)
 			if !endsJoining(n.DroppingParticle) {
 				drop = seq(drop, leaf(" "))
 			}
 		}
 		fam = c.namePartAffixes(seq(drop, fam, c.suffix(n)), famPart)
-		giv := c.namePart(leaf(given), givPart)
+		giv := c.namePart(c.givenText(n.Given, given), givPart)
 		var sp *Node
 		if !giv.empty() && !fam.empty() {
 			sp = leaf(" ")
@@ -468,12 +516,19 @@ func (c *ctx) name(n value.Name, opts nameOpts, el *csl.Name, inverted bool) *No
 		return seq(giv, sp, fam)
 	}
 	var fam, giv *Node
+	// Particles keep the formatting of their name-part (dropping: given;
+	// non-dropping: family) wherever they are placed, as in citeproc-js.
 	if demote == csl.DemoteDisplayAndSort {
-		fam = c.namePart(leaf(n.Family), famPart)
-		giv = c.namePart(leaf(joinWords(given, n.DroppingParticle, n.NonDroppingParticle)), givPart)
+		fam = c.namePart(c.nameText(n.Family), famPart)
+		giv = c.namePartAffixes(joinNodes(
+			c.namePartFormat(c.givenText(n.Given, given), givPart),
+			c.namePartFormat(c.nameText(n.DroppingParticle), givPart),
+			c.namePartFormat(c.nameText(n.NonDroppingParticle), famPart)), givPart)
 	} else {
-		fam = c.namePart(leaf(joinParticle(n.NonDroppingParticle, n.Family)), famPart)
-		giv = c.namePart(leaf(joinWords(given, n.DroppingParticle)), givPart)
+		fam = c.namePartAffixes(c.particleFamily(n.NonDroppingParticle, n.Family, famPart), famPart)
+		giv = c.namePartAffixes(joinNodes(
+			c.namePartFormat(c.givenText(n.Given, given), givPart),
+			c.namePartFormat(c.nameText(n.DroppingParticle), givPart)), givPart)
 	}
 	var sep *Node
 	if !giv.empty() && !fam.empty() {
@@ -492,6 +547,7 @@ func (c *ctx) nameSortKey(n value.Name, opts nameOpts) *Node {
 	if n.IsLiteral() {
 		return leaf(value.PlainText(n.Literal))
 	}
+	n = plainName(n)
 	given := n.Given
 	if opts.initializeWith != nil && given != "" && n.Family != "" {
 		given = value.Initialize(given, *opts.initializeWith, opts.initialize, c.style.InitializeWithHyphen)
@@ -516,6 +572,87 @@ func (c *ctx) nameSortKey(n value.Name, opts nameOpts) *Node {
 }
 
 // suffix renders a name suffix in display order.
+// plainName strips rich-text markup from a name's parts.
+func plainName(n value.Name) value.Name {
+	p := value.PlainText
+	n.Family, n.Given, n.Suffix = p(n.Family), p(n.Given), p(n.Suffix)
+	n.DroppingParticle, n.NonDroppingParticle = p(n.DroppingParticle), p(n.NonDroppingParticle)
+	return n
+}
+
+// nameText renders a name part, with its rich-text markup if it has any
+// ("Center <sup>for</sup> History").
+func (c *ctx) nameText(s string) *Node {
+	if value.HasRichText(s) {
+		return c.richText(s)
+	}
+	return leaf(s)
+}
+
+// givenText renders a given name, initialized from the plain text of raw:
+// each word of the result gets the markup of the word of raw it comes
+// from ("<b>John</b> Quiggly" as "<b>J.</b> Q."). If the words can't be
+// matched up, the markup is dropped.
+func (c *ctx) givenText(raw, given string) *Node {
+	if !value.HasRichText(raw) {
+		return leaf(given)
+	}
+	if given == value.PlainText(raw) {
+		return c.richText(raw)
+	}
+	isSep := func(r rune) bool { return unicode.IsSpace(r) || r == '-' }
+	// The format of each word of raw.
+	var formats []value.Format
+	inWord := false
+	for _, sp := range value.ParseRichText(raw) {
+		for _, r := range sp.Text {
+			switch {
+			case isSep(r):
+				inWord = false
+			case !inWord:
+				formats = append(formats, sp.Format)
+				inWord = true
+			}
+		}
+	}
+	var out []*Node
+	var word, sep strings.Builder
+	k := 0
+	flushWord := func() bool {
+		if word.Len() == 0 {
+			return true
+		}
+		if k >= len(formats) {
+			return false
+		}
+		out = append(out, tagNode(leaf(word.String()), formats[k]))
+		k++
+		word.Reset()
+		return true
+	}
+	for _, r := range given {
+		if isSep(r) {
+			if !flushWord() {
+				return leaf(given)
+			}
+			sep.WriteRune(r)
+			continue
+		}
+		if sep.Len() > 0 {
+			out = append(out, leaf(sep.String()))
+			sep.Reset()
+		}
+		word.WriteRune(r)
+	}
+	if !flushWord() || k != len(formats) {
+		return leaf(given)
+	}
+	if sep.Len() > 0 {
+		out = append(out, leaf(sep.String()))
+	}
+	return seq(out...)
+}
+
 func (c *ctx) suffix(n value.Name) *Node {
 	if n.Suffix == "" {
 		return nil
@@ -541,6 +678,38 @@ func joinParticle(particle, name string) string {
 	return particle + " " + name
 }
 
+// particleFamily renders a non-dropping particle and a family name, each
+// with the family name-part's formatting.
+func (c *ctx) particleFamily(particle, family string, p *csl.NamePart) *Node {
+	fam := c.namePartFormat(c.nameText(family), p)
+	if particle == "" {
+		return fam
+	}
+	part := c.namePartFormat(c.nameText(particle), p)
+	if family == "" {
+		return part
+	}
+	if endsJoining(particle) || strings.HasSuffix(particle, " ") {
+		return seq(part, fam)
+	}
+	return seq(part, leaf(" "), fam)
+}
+
+// joinNodes joins the non-empty nodes with spaces.
+func joinNodes(ns ...*Node) *Node {
+	var out []*Node
+	for _, n := range ns {
+		if n.empty() {
+			continue
+		}
+		if len(out) > 0 {
+			out = append(out, leaf(" "))
+		}
+		out = append(out, n)
+	}
+	return seq(out...)
+}
+
 func joinWords(ws ...string) string {
 	var kept []string
 	for _, w := range ws {
@@ -560,7 +729,7 @@ func (c *ctx) namePartFormat(content *Node, p *csl.NamePart) *Node {
 	if content.empty() || p == nil {
 		return content
 	}
-	applyCase(content, p.TextCase, c.english)
+	applyCase(content, p.TextCase, c.english, c.special)
 	return c.wrap(content, p.Formatting, csl.Affixes{}, "", false)
 }
 

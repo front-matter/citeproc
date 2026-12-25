@@ -24,10 +24,11 @@ type sortValue struct {
 
 // numberKey is a fixed-width sort key for an integer.
 func numberKey(n int) string {
+	// "0" sorts before "1": negative numbers (years BC) come first.
 	if n < 0 {
-		return fmt.Sprintf("-%012d", 999999999999+n)
+		return fmt.Sprintf("0%012d", 999999999999+n)
 	}
-	return fmt.Sprintf("+%012d", n)
+	return fmt.Sprintf("1%012d", n)
 }
 
 // dateKey is a fixed-width sort key for a date, keeping the parts parts
@@ -141,7 +142,9 @@ func (s *sorter) values(cite *Cite) []sortValue {
 	if cite.State != nil {
 		suffix = cite.State.YearSuffix
 	}
-	return append(out, sortValue{raw: true, s: numberKey(suffix)})
+	// A cite without one sorts after those with one, as in citeproc-js
+	// ("Day 2005a, 2005b; Mian 2005" by date).
+	return append(out, sortValue{raw: true, empty: suffix == 0, s: numberKey(suffix)})
 }
 
 func (c *ctx) sortValue(k *csl.SortKey) sortValue {
@@ -244,7 +247,14 @@ func (s *sorter) compare(a, b []sortValue) int {
 			return c
 		}
 		if s.dated != nil && s.dated[i] {
-			if c := strings.Compare(a[len(s.keys)].s, b[len(s.keys)].s); c != 0 {
+			x, y := a[len(s.keys)], b[len(s.keys)]
+			switch {
+			case x.empty && !y.empty:
+				return 1
+			case y.empty && !x.empty:
+				return -1
+			}
+			if c := strings.Compare(x.s, y.s); c != 0 {
 				return c
 			}
 		}

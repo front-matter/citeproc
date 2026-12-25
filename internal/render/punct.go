@@ -115,7 +115,7 @@ func joinLeaves(prev, next *Node) {
 		case unicode.IsSpace(first):
 			next.Text = strings.TrimLeftFunc(next.Text, func(r rune) bool { return unicode.IsSpace(r) && r != '\n' })
 			return
-		case first == '.' || first == ',' || first == ']' || first == ')':
+		case first == ']' || first == ')':
 			prev.Text = strings.TrimRightFunc(prev.Text, unicode.IsSpace)
 			if prev.Text == "" {
 				return
@@ -131,6 +131,9 @@ func joinLeaves(prev, next *Node) {
 		return
 	}
 	if m, ok := mergedPunct[last][first]; ok {
+		if m == string(last)+string(first) {
+			return // both kept: each stays inside its own formatting
+		}
 		prev.Text = prev.Text[:len(prev.Text)-lsize] + m
 		next.Text = next.Text[fsize:]
 	}

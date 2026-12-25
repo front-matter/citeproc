@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -37,10 +38,10 @@ type CiteItem struct {
 	Suffix         string
 	SuppressAuthor bool
 	AuthorOnly     bool
-	// HasPosition and HasNearNote record whether the fixture sets
-	// position or near-note, which the runner does not support yet.
-	HasPosition bool
-	HasNearNote bool
+	// Position is citeproc-js's position (0 first, 1 subsequent, 2 ibid,
+	// 3 ibid-with-locator), or -1 if not set; NearNote is nil if not set.
+	Position int
+	NearNote *bool
 }
 
 // Fixture is one parsed test-suite file.
@@ -57,7 +58,12 @@ type Fixture struct {
 	// cites every item once.
 	CitationItems [][]CiteItem
 	// Sections the runner does not support yet, kept raw.
-	Citations  []byte
+	Citations []byte
+	// Clusters are the decoded CITATIONS: citeproc-js's
+	// processCitationCluster calls, in order.
+	Clusters []Cluster
+	// LinkURLs renders with citeproc.Options.LinkURLs.
+	LinkURLs   bool
 	BibEntries []byte
 	BibSection []byte
 }
@@ -118,6 +124,9 @@ func Parse(name string, data []byte) (*Fixture, error) {
 	}
 	if s, ok := sections["CITATIONS"]; ok {
 		f.Citations = []byte(s)
+		if f.Clusters, err = parseCitations(f.Citations); err != nil {
+			return nil, fmt.Errorf("%s: CITATIONS: %w", name, err)
+		}
 	}
 	if s, ok := sections["BIBENTRIES"]; ok {
 		f.BibEntries = []byte(s)
@@ -180,35 +189,133 @@ func parseCitationItems(data []byte) ([][]CiteItem, error) {
 	cites := make([][]CiteItem, len(raw))
 	for i, citation := range raw {
 		for _, fields := range citation {
-			var it CiteItem
-			var err error
-			str := func(k string) string {
-				if err != nil {
-					return ""
-				}
-				var s string
-				s, err = scalar(fields[k])
-				return s
-			}
-			it.ID = str("id")
-			it.Locator = str("locator")
-			it.Label = str("label")
-			it.Prefix = str("prefix")
-			it.Suffix = str("suffix")
-			it.SuppressAuthor = str("suppress-author") == "true"
-			it.AuthorOnly = str("author-only") == "true"
+			it, err := decodeCiteItem(fields)
 			if err != nil {
-				return nil, err
-			}
-			_, it.HasPosition = fields["position"]
-			_, it.HasNearNote = fields["near-note"]
-			if it.ID == "" {
-				return nil, fmt.Errorf("citation %d: cite item without id", i)
+				return nil, fmt.Errorf("citation %d: %w", i, err)
 			}
 			cites[i] = append(cites[i], it)
 		}
 	}
 	return cites, nil
+}
+
+func decodeCiteItem(fields map[string]jsontext.Value) (CiteItem, error) {
+	var it CiteItem
+	var err error
+	str := func(k string) string {
+		if err != nil {
+			return ""
+		}
+		var s string
+		s, err = scalar(fields[k])
+		return s
+	}
+	it.ID = str("id")
+	it.Locator = str("locator")
+	it.Label = str("label")
+	it.Prefix = str("prefix")
+	it.Suffix = str("suffix")
+	it.SuppressAuthor = str("suppress-author") == "true"
+	it.AuthorOnly = str("author-only") == "true"
+	if err != nil {
+		return CiteItem{}, err
+	}
+	it.Position = -1
+	if p := str("position"); p != "" {
+		it.Position, _ = strconv.Atoi(p)
+	}
+	if nn := str("near-note"); nn != "" {
+		b := nn == "true"
+		it.NearNote = &b
+	}
+	if err != nil {
+		return CiteItem{}, err
+	}
+	if it.ID == "" {
+		return CiteItem{}, errors.New("cite item without id")
+	}
+	return it, nil
+}
+
+// Cluster is one processCitationCluster call: a citation, and the ids and
+// note numbers of the citations before and after it.
+type Cluster struct {
+	ID        string
+	Items     []CiteItem
+	NoteIndex int
+	Pre, Post []ClusterRef
+}
+
+// ClusterRef is an entry of citationsPre or citationsPost.
+type ClusterRef struct {
+	ID        string
+	NoteIndex int
+}
+
+// parseCitations decodes CITATIONS: an array of [citation, citationsPre,
+// citationsPost].
+func parseCitations(data []byte) ([]Cluster, error) {
+	var raw [][3]jsontext.Value
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	refs := func(v jsontext.Value) ([]ClusterRef, error) {
+		var pairs [][2]jsontext.Value
+		if err := json.Unmarshal(v, &pairs); err != nil {
+			return nil, err
+		}
+		out := make([]ClusterRef, len(pairs))
+		for i, p := range pairs {
+			id, err := scalar(p[0])
+			if err != nil {
+				return nil, err
+			}
+			n, err := scalar(p[1])
+			if err != nil {
+				return nil, err
+			}
+			out[i].ID = id
+			out[i].NoteIndex, _ = strconv.Atoi(n)
+		}
+		return out, nil
+	}
+	clusters := make([]Cluster, len(raw))
+	for i, r := range raw {
+		var c struct {
+			CitationID    jsontext.Value              `json:"citationID"`
+			CitationItems []map[string]jsontext.Value `json:"citationItems"`
+			Properties    struct {
+				NoteIndex jsontext.Value `json:"noteIndex"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal(r[0], &c); err != nil {
+			return nil, fmt.Errorf("call %d: %w", i, err)
+		}
+		cl := &clusters[i]
+		var err error
+		if cl.ID, err = scalar(c.CitationID); err != nil {
+			return nil, err
+		}
+		n, err := scalar(c.Properties.NoteIndex)
+		if err != nil {
+			return nil, err
+		}
+		cl.NoteIndex, _ = strconv.Atoi(n)
+		for _, fields := range c.CitationItems {
+			it, err := decodeCiteItem(fields)
+			if err != nil {
+				return nil, fmt.Errorf("call %d: %w", i, err)
+			}
+			cl.Items = append(cl.Items, it)
+		}
+		if cl.Pre, err = refs(r[1]); err != nil {
+			return nil, fmt.Errorf("call %d: citationsPre: %w", i, err)
+		}
+		if cl.Post, err = refs(r[2]); err != nil {
+			return nil, fmt.Errorf("call %d: citationsPost: %w", i, err)
+		}
+	}
+	return clusters, nil
 }
 
 // scalar returns a JSON string, number or boolean as a string, and "" for

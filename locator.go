@@ -124,3 +124,31 @@ func firstRune(s string) rune {
 	}
 	return 0
 }
+
+// legalTypes keep their locators as given.
+var legalTypes = map[string]bool{"bill": true, "gazette": true, "legislation": true, "regulation": true, "treaty": true}
+
+// labelInLocator moves a leading locator abbreviation into the label, as
+// citeproc-js does: locator "vol. 1, fol. 186" with no label (or "page")
+// becomes label "volume", locator "1, fol. 186".
+func labelInLocator(itemType, label, locator string) (string, string) {
+	if label == "sub verbo" {
+		// citeproc-js accepts the term name with a space.
+		label = "sub-verbo"
+	}
+	if locator == "" || (label != "" && label != "page") || legalTypes[itemType] {
+		return label, locator
+	}
+	abbr, rest, ok := strings.Cut(locator, ". ")
+	if !ok {
+		return label, locator
+	}
+	term, known := csl.LocatorAbbrevs[abbr]
+	if !known || !csl.IsLocator(term) {
+		return label, locator
+	}
+	if rest = strings.TrimLeftFunc(rest, unicode.IsSpace); rest == "" {
+		return label, locator
+	}
+	return term, rest
+}

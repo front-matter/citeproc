@@ -9,6 +9,7 @@ import (
 
 	"github.com/front-matter/citeproc/internal/locale"
 	"github.com/front-matter/citeproc/internal/render"
+	"github.com/front-matter/citeproc/internal/trace"
 )
 
 // Format is an output format.
@@ -38,6 +39,11 @@ type Options struct {
 	// link-citations does: func(key string) string { return "#ref-" + key }.
 	// Each cite of a multi-cite citation gets its own link.
 	CiteLink func(key string) string
+	// LinkURLs makes URLs, DOIs, PMIDs and PMCIDs links in HTML output, as
+	// Pandoc's link-bibliography does. A DOI after a "https://doi.org/"
+	// prefix links with the prefix. citeproc-js, and so the default,
+	// renders them as text.
+	LinkURLs bool
 }
 
 // CitationItem is one item cited in a citation.
@@ -55,7 +61,26 @@ type CitationItem struct {
 	// the author. A citation whose cites are all AuthorOnly has no layout
 	// prefix or suffix ("Doe", not "(Doe)"), as in Pandoc.
 	SuppressAuthor, AuthorOnly bool
+	// Position, if not PositionAuto, overrides the position computed from
+	// the order of citations, and NearNote, if not nil, overrides
+	// near-note. They are for callers that track positions themselves,
+	// as citeproc-js's citationItems "position" and "near-note" allow.
+	Position Position
+	NearNote *bool
 }
+
+// Position is a cite's position in the document, as CSL's position
+// condition tests it.
+type Position int
+
+// The positions. PositionAuto means the Processor computes it.
+const (
+	PositionAuto Position = iota
+	PositionFirst
+	PositionSubsequent
+	PositionIbid
+	PositionIbidWithLocator
+)
 
 // Citation is one citation: one or more cited items.
 type Citation struct {
@@ -103,7 +128,7 @@ func NewProcessor(style *Style, items *Items, opts Options) (*Processor, error) 
 	if err != nil {
 		return nil, fmt.Errorf("citeproc: %w", err)
 	}
-	eng := &render.Engine{Style: style.ast, Locale: chain}
+	eng := &render.Engine{Style: style.ast, Locale: chain, LinkURLs: opts.LinkURLs}
 	if link := opts.CiteLink; link != nil {
 		eng.CiteLink = func(it render.Item) string { return link(it.(*Item).Key()) }
 	}
@@ -137,11 +162,21 @@ func (p *Processor) Cite(c Citation) (*RenderedCitation, error) {
 		if err != nil {
 			return nil, err
 		}
-		in.Cites = append(in.Cites, render.Cite{
-			Item: it, Locator: ci.Locator, Label: ci.Label,
+		label, locator := labelInLocator(it.Type(), ci.Label, ci.Locator)
+		rc := render.Cite{
+			Item: it, Locator: locator, Label: label,
 			Prefix: ci.Prefix, Suffix: ci.Suffix,
 			SuppressAuthor: ci.SuppressAuthor, AuthorOnly: ci.AuthorOnly,
-		})
+			FixNearNote: ci.NearNote,
+		}
+		if ci.Position != PositionAuto {
+			pos := map[Position]render.Position{
+				PositionFirst: render.First, PositionSubsequent: render.Subsequent,
+				PositionIbid: render.Ibid, PositionIbidWithLocator: render.IbidWithLocator,
+			}[ci.Position]
+			rc.FixPosition = &pos
+		}
+		in.Cites = append(in.Cites, rc)
 	}
 	p.inputs = append(p.inputs, in)
 	p.result = nil
@@ -164,6 +199,17 @@ func (p *Processor) Nocite(keys ...string) error {
 	}
 	p.result = nil
 	return nil
+}
+
+func init() {
+	trace.Processor = func(v any) *render.Result {
+		p := v.(*Processor)
+		if !p.eng.Trace {
+			p.eng.Trace = true
+			p.result = nil
+		}
+		return p.finish()
+	}
 }
 
 func (p *Processor) finish() *render.Result {

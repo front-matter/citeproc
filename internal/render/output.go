@@ -180,7 +180,7 @@ func writeHTML(b *strings.Builder, n *Node, st fmtState) {
 	open, closing, st := tags(n, st)
 	b.WriteString(open)
 	if n.Children == nil {
-		b.WriteString(escape(n.Text))
+		writeSuperscripts(b, escape(n.Text))
 	} else {
 		for _, c := range n.Children {
 			writeHTML(b, c, st)

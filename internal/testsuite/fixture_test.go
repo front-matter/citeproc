@@ -55,8 +55,8 @@ func TestParse(t *testing.T) {
 		t.Errorf("CSL = %q, Input = %q", f.CSL, f.Input)
 	}
 	want := [][]CiteItem{
-		{{ID: "ITEM-1", Locator: "12", Label: "page"}},
-		{{ID: "2", SuppressAuthor: true, HasPosition: true}},
+		{{ID: "ITEM-1", Locator: "12", Label: "page", Position: -1}},
+		{{ID: "2", SuppressAuthor: true, Position: 1}},
 	}
 	if !reflect.DeepEqual(f.CitationItems, want) {
 		t.Errorf("CitationItems = %+v, want %+v", f.CitationItems, want)
@@ -107,18 +107,16 @@ func TestSkipReason(t *testing.T) {
 		want string
 	}{
 		{"none", Fixture{Mode: Citation, Result: "Doe", Input: []byte(`[{"id": "a", "title": "T"}]`)}, ""},
-		{"by name", Fixture{Name: "bugreports_SelfLink", Mode: Citation, Input: []byte(`[]`)}, "by name"},
-		{"CITATIONS", Fixture{Mode: Citation, Citations: []byte(`[]`), Input: []byte(`[]`)}, "unsupported section"},
+		{"by name", Fixture{Name: "position_NearNoteWithPlugin", Mode: Citation, Input: []byte(`[]`)}, "by name"},
+		{"CITATIONS runs", Fixture{Mode: Citation, Citations: []byte(`[]`), Input: []byte(`[]`)}, ""},
+		{"BIB-ENTRIES", Fixture{Mode: Citation, BibEntries: []byte(`[]`), Input: []byte(`[]`)}, "unsupported section"},
 		{"prefix runs", Fixture{Mode: Citation, CitationItems: cite(CiteItem{ID: "a", Prefix: "see "}), Input: []byte(`[]`)}, ""},
-		{"position", Fixture{Mode: Citation, CitationItems: cite(CiteItem{ID: "a", HasPosition: true}), Input: []byte(`[]`)}, "cite item position or near-note"},
-		{"near-note", Fixture{Mode: Citation, CitationItems: cite(CiteItem{ID: "a", HasNearNote: true}), Input: []byte(`[]`)}, "cite item position or near-note"},
-		{"HTML result", Fixture{Mode: Citation, Result: "<i>Doe</i>", Input: []byte(`[]`)}, "HTML in citation result"},
-		{"HTML result in bibliography is fine", Fixture{Mode: Bibliography, Result: "<div/>", Input: []byte(`[]`)}, ""},
-		{"date-parts range", Fixture{Mode: Citation, Input: []byte(`[{"issued": {"date-parts": [[2000], [2001]]}}]`)}, "date range in input"},
-		{"raw range", Fixture{Mode: Citation, Input: []byte(`[{"issued": {"raw": "2000/2001"}}]`)}, "date range in input"},
-		{"open raw range is not one", Fixture{Mode: Citation, Input: []byte(`[{"issued": {"raw": "2000/"}}]`)}, ""},
-		{"HTML in input", Fixture{Mode: Citation, Input: []byte(`[{"title": "<i>T</i>"}]`)}, "HTML or note in input"},
-		{"note in input", Fixture{Mode: Citation, Input: []byte(`[{"note": "x"}]`)}, "HTML or note in input"},
+		{"position runs", Fixture{Mode: Citation, CitationItems: cite(CiteItem{ID: "a", Position: 2}), Input: []byte(`[]`)}, ""},
+		// HTML, notes and date ranges ran skipped in hayagriva; they run
+		// here since v0.2.
+		{"HTML result", Fixture{Mode: Citation, Result: "<i>Doe</i>", Input: []byte(`[]`)}, ""},
+		{"date range", Fixture{Mode: Citation, Input: []byte(`[{"issued": {"date-parts": [[2000], [2001]]}}]`)}, ""},
+		{"HTML and note in input", Fixture{Mode: Citation, Input: []byte(`[{"title": "<i>T</i>", "note": "x"}]`)}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

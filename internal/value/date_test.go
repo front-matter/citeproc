@@ -22,7 +22,8 @@ func TestDateFromParts(t *testing.T) {
 		{"day ignored without month", [][]int{{2000, 0, 5}}, Date{Start: DatePart{Year: 2000}}, true},
 		{"no parts", nil, Date{}, false},
 		{"empty", [][]int{{}}, Date{}, false},
-		{"bad month", [][]int{{2000, 17}}, Date{}, false},
+		{"bad month", [][]int{{2000, 25}}, Date{}, false},
+		{"season 17-20 (citeproc-js)", [][]int{{2000, 17}}, Date{Start: DatePart{Year: 2000}, Season: 1}, true},
 		{"bad day", [][]int{{2000, 1, 40}}, Date{}, false},
 		{"three dates", [][]int{{2000}, {2001}, {2002}}, Date{}, false},
 	}

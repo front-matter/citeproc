@@ -41,9 +41,11 @@ type Date struct {
 	Range bool     // End is meaningful
 	// Season is 1–4 (spring, summer, autumn, winter) or 0. It comes from the
 	// CSL-JSON "season" field or from a month of 13–16 or 21–24.
-	Season  int
-	Circa   bool
-	Literal string
+	Season int
+	// EndSeason is the season of End, like Season.
+	EndSeason int
+	Circa     bool
+	Literal   string
 }
 
 // IsZero reports whether d holds no date at all.
@@ -65,11 +67,11 @@ func DateFromParts(parts [][]int) (Date, bool) {
 		d.Range = true
 		// [[2000], [0]] and [[2000], []] are open ranges.
 		if open := len(parts[1]) == 0 || (len(parts[1]) == 1 && parts[1][0] == 0); !open {
-			if d.End, _, ok = partFromInts(parts[1]); !ok {
+			if d.End, d.EndSeason, ok = partFromInts(parts[1]); !ok {
 				return Date{}, false
 			}
 		}
-		if d.End == d.Start {
+		if d.End == d.Start && d.EndSeason == d.Season {
 			d.Range, d.End = false, DatePart{}
 		}
 	}
@@ -89,6 +91,9 @@ func partFromInts(v []int) (DatePart, int, bool) {
 			p.Month = m
 		case m >= 13 && m <= 16:
 			season = m - 12
+		case m >= 17 && m <= 20:
+			// citeproc-js also reads 17-20 as seasons.
+			season = m - 16
 		case m >= 21 && m <= 24:
 			season = m - 20
 		case m == 0:
@@ -130,7 +135,7 @@ func ParseRawDate(s string) (Date, bool) {
 		d.Range = true
 		if end = strings.TrimSpace(end); end != "" && end != ".." {
 			var circa bool
-			if d.End, _, circa, ok = parseISOPart(end); !ok {
+			if d.End, d.EndSeason, circa, ok = parseISOPart(end); !ok {
 				return Date{}, false
 			}
 			d.Circa = d.Circa || circa

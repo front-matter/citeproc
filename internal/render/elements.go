@@ -87,8 +87,41 @@ func (c *ctx) text(t *csl.Text) *Node {
 	if t.StripPeriods {
 		stripPeriods(content)
 	}
-	applyCase(content, t.TextCase, c.english)
-	return c.wrap(content, t.Formatting, t.Affixes, t.Display, t.Quotes)
+	applyCase(content, t.TextCase, c.english, c.special)
+	affixes := t.Affixes
+	if t.Source == csl.TextVariable && content.Link != "" && t.Name == "DOI" && doiResolver(affixes.Prefix) {
+		// "https://doi.org/" before a DOI is part of its link.
+		content.Text = affixes.Prefix + content.Text
+		affixes.Prefix = ""
+	}
+	return c.wrap(content, t.Formatting, affixes, t.Display, t.Quotes)
+}
+
+// doiResolver reports whether a prefix is a DOI resolver URL.
+func doiResolver(p string) bool {
+	for _, r := range []string{"https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/"} {
+		if p == r {
+			return true
+		}
+	}
+	return false
+}
+
+// identifierLink returns the href of a URL, DOI, PMID or PMCID value, for
+// Engine.LinkURLs.
+func identifierLink(name, s string) string {
+	if strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") {
+		return s
+	}
+	switch name {
+	case "DOI":
+		return "https://doi.org/" + s
+	case "PMID":
+		return "https://www.ncbi.nlm.nih.gov/pubmed/" + s
+	case "PMCID":
+		return "https://www.ncbi.nlm.nih.gov/pmc/articles/" + s
+	}
+	return ""
 }
 
 // textVariable renders a variable through cs:text.
@@ -115,7 +148,11 @@ func (c *ctx) textVariable(t *csl.Text) *Node {
 		}
 		return c.richText(s)
 	case "URL", "DOI", "PMID", "PMCID":
-		return &Node{Text: s, Verbatim: true}
+		n := &Node{Text: s, Verbatim: true}
+		if c.e != nil && c.e.LinkURLs {
+			n.Link = identifierLink(name, s)
+		}
+		return n
 	}
 	if csl.VariableKindOf(name) == csl.NumberVariable && strings.ContainsAny(s, "-–") {
 		// Numeric ranges get an en dash, as citeproc-js renders them.
@@ -127,46 +164,74 @@ func (c *ctx) textVariable(t *csl.Text) *Node {
 }
 
 // richText parses CSL-JSON rich-text markup and straight quotation marks
-// into nodes (see quoted).
+// into nodes (see quoted). Quotation marks pair across tags ("'<i>T</i>'"),
+// but a pair that would cross a tag's boundary stays text.
 func (c *ctx) richText(s string) *Node {
+	s = narrowSpaces(s)
 	if !value.HasRichText(s) {
 		return c.quoted(s)
 	}
-	var out []*Node
-	for _, sp := range value.ParseRichText(s) {
-		out = append(out, c.spanNode(sp))
-	}
-	return seq(out...)
-}
-
-func (c *ctx) spanNode(sp value.Span) *Node {
-	var n *Node
-	if sp.Format&value.NoCase != 0 {
-		n = &Node{Text: apostrophes(sp.Text), NoCase: true}
-	} else {
-		n = c.quoted(sp.Text)
-		if n == nil {
-			return nil
+	var rs []rune
+	var nocase []bool
+	var marks []richMark
+	var walk func(ns []value.RichNode, nc bool)
+	walk = func(ns []value.RichNode, nc bool) {
+		for _, n := range ns {
+			if n.Format == 0 {
+				for _, r := range n.Text {
+					rs = append(rs, r)
+					nocase = append(nocase, nc)
+				}
+				continue
+			}
+			marks = append(marks, richMark{pos: len(rs), open: true, format: n.Format})
+			walk(n.Children, nc || n.Format&value.NoCase != 0)
+			marks = append(marks, richMark{pos: len(rs), format: n.Format})
 		}
 	}
+	walk(value.ParseRichTree(s), false)
+	return c.markup(rs, nocase, marks)
+}
+
+// narrowSpacer puts a narrow no-break space before ":;?!»" and after
+// "«" where text has a plain space, as citeproc-js does for all text
+// (French typography: "« Titre »").
+var narrowSpacer = strings.NewReplacer(" :", "\u202f:", " ;", "\u202f;", " ?", "\u202f?", " !", "\u202f!", " »", "\u202f»", "« ", "«\u202f")
+
+func narrowSpaces(s string) string {
+	if !strings.ContainsAny(s, ":;?!»«") {
+		return s
+	}
+	return narrowSpacer.Replace(s)
+}
+
+// richMark is a rich-text tag opening or closing before rune pos.
+type richMark struct {
+	pos    int
+	open   bool
+	format value.Format
+}
+
+// tagNode wraps n in the formatting of a rich-text tag.
+func tagNode(n *Node, format value.Format) *Node {
 	var f csl.Formatting
-	if sp.Format&value.Italic != 0 {
+	if format&value.Italic != 0 {
 		f.FontStyle = csl.StyleItalic
 	}
-	if sp.Format&value.Bold != 0 {
+	if format&value.Bold != 0 {
 		f.FontWeight = csl.WeightBold
 	}
-	if sp.Format&value.SmallCaps != 0 {
+	if format&value.SmallCaps != 0 {
 		f.FontVariant = csl.VariantSmallCaps
 	}
 	switch {
-	case sp.Format&value.Superscript != 0:
+	case format&value.Superscript != 0:
 		f.VerticalAlign = csl.AlignSup
-	case sp.Format&value.Subscript != 0:
+	case format&value.Subscript != 0:
 		f.VerticalAlign = csl.AlignSub
 	}
-	if !f.IsZero() || sp.Format&value.NoDecor != 0 {
-		return &Node{Children: []*Node{n}, Fmt: f, Flip: true, NoDecor: sp.Format&value.NoDecor != 0}
+	if !f.IsZero() || format&value.NoDecor != 0 {
+		return &Node{Children: []*Node{n}, Fmt: f, Flip: true, NoDecor: format&value.NoDecor != 0}
 	}
 	return n
 }
@@ -179,7 +244,13 @@ func (c *ctx) quoted(s string) *Node {
 	if !strings.ContainsAny(s, `"'“‘`) {
 		return leaf(s)
 	}
-	rs := []rune(s)
+	return c.markup([]rune(s), nil, nil)
+}
+
+// markup builds nodes from text with rich-text tags (marks, before rune
+// positions) and pairs its quotation marks, also inside nocase spans, as
+// citeproc-js does. Runes marked nocase keep their case.
+func (c *ctx) markup(rs []rune, nocase []bool, marks []richMark) *Node {
 	type mark struct {
 		pos int
 		r   rune
@@ -187,12 +258,16 @@ func (c *ctx) quoted(s string) *Node {
 	// closing maps an opening mark to its closing mark. Straight marks
 	// close themselves.
 	closing := map[rune]rune{'"': '"', '\'': '\'', '“': '”', '‘': '’'}
+	if c.straightQuotes {
+		closing = map[rune]rune{'"': '"', '\'': '\''}
+	}
 	isSpace := func(i int) bool { return i < 0 || i >= len(rs) || unicode.IsSpace(rs[i]) }
 	isWord := func(i int) bool {
 		return i >= 0 && i < len(rs) && (unicode.IsLetter(rs[i]) || unicode.IsDigit(rs[i]))
 	}
 	opener := func(i int) bool {
-		return (i == 0 || isSpace(i-1) || strings.ContainsRune("([{—–-/", rs[i-1])) && !isSpace(i+1)
+		// An opening mark may follow another ("“‘Amazing’…").
+		return (i == 0 || isSpace(i-1) || strings.ContainsRune("([{—–-/\"'“‘", rs[i-1])) && !isSpace(i+1)
 	}
 	closer := func(i int) bool {
 		return i > 0 && !isSpace(i-1) && (isSpace(i+1) || !isWord(i+1))
@@ -210,7 +285,8 @@ func (c *ctx) quoted(s string) *Node {
 		if (r == '\'' || r == '’') && isWord(i-1) && isWord(i+1) {
 			continue // an apostrophe inside a word
 		}
-		if k := len(stack) - 1; k >= 0 && closing[stack[k].r] == r && closer(i) {
+		// An empty pair, as in "l'''", is not a quotation.
+		if k := len(stack) - 1; k >= 0 && closing[stack[k].r] == r && closer(i) && i > stack[k].pos+1 {
 			pair[stack[k].pos], pair[i] = i, stack[k].pos
 			stack = stack[:k]
 			continue
@@ -219,37 +295,91 @@ func (c *ctx) quoted(s string) *Node {
 			stack = append(stack, mark{pos: i, r: r})
 		}
 	}
-	var build func(from, to int) *Node
-	build = func(from, to int) *Node {
-		var out []*Node
-		var b strings.Builder
-		flush := func() {
-			if b.Len() > 0 {
-				out = append(out, leaf(b.String()))
-				b.Reset()
-			}
-		}
-		for i := from; i < to; i++ {
-			r := rs[i]
-			switch {
-			case pair[i] > i:
-				flush()
-				if inner := build(i+1, pair[i]); inner != nil {
-					out = append(out, c.quote(inner))
+	if len(marks) > 0 {
+		// A pair must open and close inside the same tag.
+		encl := make([]int, len(rs))
+		var stack []int
+		m := 0
+		for i := range rs {
+			for ; m < len(marks) && marks[m].pos <= i; m++ {
+				if marks[m].open {
+					stack = append(stack, m)
 				} else {
-					out = append(out, c.quote(leaf("")))
+					stack = stack[:len(stack)-1]
 				}
-				i = pair[i]
-			case r == '\'':
-				b.WriteRune('’')
-			default:
-				b.WriteRune(r)
+			}
+			encl[i] = -1
+			if len(stack) > 0 {
+				encl[i] = stack[len(stack)-1]
 			}
 		}
-		flush()
-		return seq(out...)
+		for i, j := range pair {
+			if j > i && encl[i] != encl[j] {
+				pair[i], pair[j] = -1, -1
+			}
+		}
 	}
-	return build(0, len(rs))
+
+	type frame struct {
+		format value.Format
+		quote  bool
+		nocase bool
+		kids   []*Node
+		buf    strings.Builder
+	}
+	frames := []*frame{{}}
+	top := func() *frame { return frames[len(frames)-1] }
+	flush := func() {
+		f := top()
+		if f.buf.Len() > 0 {
+			f.kids = append(f.kids, &Node{Text: f.buf.String(), NoCase: f.nocase})
+			f.buf.Reset()
+		}
+	}
+	pop := func() *frame {
+		flush()
+		f := top()
+		frames = frames[:len(frames)-1]
+		return f
+	}
+	// citeproc-js's text-case transforms skip these tags.
+	const protected = value.NoCase | value.SmallCaps | value.Superscript | value.Subscript | value.NoDecor
+	m := 0
+	doMarks := func(pos int) {
+		for ; m < len(marks) && marks[m].pos <= pos; m++ {
+			if marks[m].open {
+				flush()
+				parent := top()
+				frames = append(frames, &frame{format: marks[m].format, nocase: parent.nocase || marks[m].format&protected != 0})
+				continue
+			}
+			f := pop()
+			if n := seq(f.kids...); n != nil {
+				top().kids = append(top().kids, tagNode(n, f.format))
+			}
+		}
+	}
+	for i, r := range rs {
+		doMarks(i)
+		switch {
+		case pair[i] > i:
+			flush()
+			frames = append(frames, &frame{quote: true, nocase: top().nocase})
+		case pair[i] >= 0:
+			f := pop()
+			inner := seq(f.kids...)
+			if inner == nil {
+				inner = leaf("")
+			}
+			top().kids = append(top().kids, c.quote(inner))
+		case r == '\'':
+			top().buf.WriteRune('’')
+		default:
+			top().buf.WriteRune(r)
+		}
+	}
+	doMarks(len(rs))
+	return seq(pop().kids...)
 }
 
 // apostrophes replaces straight apostrophes with ’.
@@ -267,7 +397,33 @@ func (c *ctx) pages(s string) string {
 		if strings.Contains(s, `\-`) {
 			return strings.ReplaceAll(s, `\-`, "-")
 		}
-		return wordRange.ReplaceAllString(s, "${1}"+delim+"${2}")
+		var b strings.Builder
+		last := 0
+		for _, m := range prefixedRange.FindAllStringSubmatchIndex(s, -1) {
+			b.WriteString(wordRanges(s[last:m[0]], delim))
+			part := func(k int) string {
+				if m[k] < 0 {
+					return ""
+				}
+				return s[m[k]:m[k+1]]
+			}
+			pa, na, pb, nb := part(2), part(4), part(6), part(8)
+			switch {
+			case pa != pb:
+				// Different prefixes ("123N110 - N5", "456K200 - 99"):
+				// left as written, as citeproc-js does.
+				b.WriteString(pa + na + "-" + pb + nb)
+			case pa != "" && c.style.PageRangeFormat != "":
+				// One prefix on both ("8n11564-8n1568"): a range of the
+				// numbers after it.
+				b.WriteString(pa + value.FormatRange(value.PageRangeFormat(c.style.PageRangeFormat), na, nb, delim))
+			default:
+				b.WriteString(pa + na + delim + pb + nb)
+			}
+			last = m[1]
+		}
+		b.WriteString(wordRanges(s[last:], delim))
+		return b.String()
 	}
 	var b strings.Builder
 	for _, p := range pr.Parts {
@@ -290,14 +446,83 @@ func (c *ctx) pages(s string) string {
 		case value.PageComma:
 			b.WriteString(", ")
 		case value.PageAmpersand:
-			b.WriteString(" & ")
+			b.WriteString(" " + c.ampersand() + " ")
 		}
 	}
 	return b.String()
 }
 
+// labelledNumber renders a number variable whose later parts start with
+// a label, as citeproc-js does: "7, p. 3-8" as an ordinal is "7th,
+// pp. 3–8". The label becomes the locale's short term, plural for a range
+// or list; the numbers after it stay cardinal. It returns nil unless
+// every part is a number or a known label and a number.
+func (c *ctx) labelledNumber(variable, s string, form csl.NumberForm) *Node {
+	parts := strings.Split(s, ", ")
+	if len(parts) < 2 {
+		return nil
+	}
+	var b strings.Builder
+	for i, p := range parts {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		abbr, rest, ok := strings.Cut(p, ". ")
+		term := csl.LocatorAbbrevs[abbr]
+		if !ok || i == 0 || term == "" {
+			if _, err := value.ParseNumeric(p); err != nil {
+				return nil
+			}
+			b.WriteString(Plain(c.formatNumber(variable, p, form)))
+			continue
+		}
+		num, err := value.ParseNumeric(rest)
+		if err != nil {
+			return nil
+		}
+		plural := len(num.Parts) > 1
+		label := c.term(term, csl.FormShort, plural)
+		if label == "" {
+			return nil
+		}
+		b.WriteString(label + " " + Plain(c.formatNumber(variable, rest, csl.NumberNumeric)))
+	}
+	return leaf(b.String())
+}
+
+// ampersand returns the locale's symbol "and" term, which replaces "&"
+// between numbers. As in citeproc-js, a symbol term equal to the long
+// form counts as undefined (locale fallback fills in every form).
+func (c *ctx) ampersand() string {
+	sym := c.term("and", csl.FormSymbol, false)
+	if sym == "" || sym == c.term("and", csl.FormLong, false) {
+		return "&"
+	}
+	return sym
+}
+
 // wordRange matches a range of non-numeric pages, as in "xxv-xxviii".
-var wordRange = regexp.MustCompile(`(\w)\s*-\s*(\w)`)
+// prefixedRange matches a range of numbers with prefixes ending in a
+// letter ("123N110 - N5", "8n11564-8n1568").
+var prefixedRange = regexp.MustCompile(`(\S*?[A-Za-z])?(\d+)\s*[-–]\s*(\S*?[A-Za-z])?(\d+)\b`)
+
+var wordRange = regexp.MustCompile(`(\w+)\s*-\s*(\w+)`)
+
+// wordRanges puts delim between numbers or roman numerals joined by a
+// hyphen ("i-ix"), but not between words ("Michaelson-Morely"), as
+// citeproc-js does.
+func wordRanges(s, delim string) string {
+	numberish := func(w string) bool {
+		return strings.ContainsAny(w, "0123456789") || romanNumeral(w)
+	}
+	return wordRange.ReplaceAllStringFunc(s, func(m string) string {
+		r := wordRange.FindStringSubmatch(m)
+		if !numberish(r[1]) || !numberish(r[2]) {
+			return m
+		}
+		return r[1] + delim + r[2]
+	})
+}
 
 // stripPeriods removes periods from n's leaves.
 func stripPeriods(n *Node) {
@@ -321,7 +546,7 @@ func (c *ctx) number(nu *csl.Number) *Node {
 		}
 	}
 	content := c.formatNumber(nu.Variable, s, nu.Form)
-	applyCase(content, nu.TextCase, c.english)
+	applyCase(content, nu.TextCase, c.english, c.special)
 	return c.wrap(content, nu.Formatting, nu.Affixes, nu.Display, false)
 }
 
@@ -330,6 +555,9 @@ func (c *ctx) number(nu *csl.Number) *Node {
 func (c *ctx) formatNumber(variable, s string, form csl.NumberForm) *Node {
 	num, err := value.ParseNumeric(s)
 	if err != nil {
+		if n := c.labelledNumber(variable, s, form); n != nil {
+			return n
+		}
 		return c.richText(s)
 	}
 	gender := c.loc.Gender(variable)
@@ -350,7 +578,7 @@ func (c *ctx) formatNumber(variable, s string, form csl.NumberForm) *Node {
 		case value.Comma:
 			b.WriteString(", ")
 		case value.Ampersand:
-			b.WriteString(" & ")
+			b.WriteString(" " + c.ampersand() + " ")
 		case value.Hyphen:
 			b.WriteString("–")
 		}
@@ -381,11 +609,8 @@ func roman(n int) string {
 func (c *ctx) labelTerm(variable string) string {
 	switch variable {
 	case "locator":
-		switch c.cite.Label {
-		case "":
+		if c.cite.Label == "" {
 			return "page"
-		case "sub-verbo":
-			return "sub verbo" // the locale term's name
 		}
 		return c.cite.Label
 	case "number-of-pages":
@@ -417,7 +642,7 @@ func (c *ctx) label(l *csl.Label) *Node {
 	if l.StripPeriods {
 		stripPeriods(content)
 	}
-	applyCase(content, l.TextCase, c.english)
+	applyCase(content, l.TextCase, c.english, c.special)
 	return c.wrap(content, l.Formatting, l.Affixes, "", false)
 }
 
@@ -447,10 +672,21 @@ func (c *ctx) isPlural(variable, s string) bool {
 
 // looksPlural reports whether a value that is not numeric reads as a
 // range or list ("i–ix"): it has an unescaped hyphen, an en dash, a comma
-// or an ampersand.
+// or an ampersand. Text with words in it ("1, fol. 186, 8 April 1544") is
+// not a list of numbers and reads as singular, as in citeproc-js.
 func looksPlural(s string) bool {
 	s = strings.ReplaceAll(s, `\-`, "")
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if len([]rune(w)) > 1 && !romanNumeral(w) {
+			return false
+		}
+	}
 	return strings.ContainsAny(s, "-–,&")
+}
+
+// romanNumeral reports whether w is written in roman numeral letters.
+func romanNumeral(w string) bool {
+	return strings.Trim(strings.ToLower(w), "ivxlcdm") == ""
 }
 
 func (c *ctx) group(g *csl.Group) *Node {
@@ -494,7 +730,15 @@ func (c *ctx) matches(b *csl.Branch) bool {
 	var tests []bool
 	cond := b.Conditions
 	if cond.Disambiguate != nil {
-		tests = append(tests, *cond.Disambiguate == c.state().Disambiguate)
+		on := false
+		if c.disambiguated < c.state().Disambiguate {
+			c.disambiguated++
+			on = true
+		}
+		if !*cond.Disambiguate {
+			on = c.state().Disambiguate > 0
+		}
+		tests = append(tests, *cond.Disambiguate == on)
 	}
 	for _, v := range cond.IsNumeric {
 		tests = append(tests, c.isNumeric(v))

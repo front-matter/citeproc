@@ -29,6 +29,24 @@ type BibItem struct {
 type Result struct {
 	Citations    []*Node
 	Bibliography []BibItem
+	// Trace is set when Engine.Trace is.
+	Trace *Trace
+}
+
+// Trace records how a document was processed, for the test-suite runner,
+// which reproduces citeproc-js's report of the citations a new citation
+// changes (processCitationCluster).
+type Trace struct {
+	// Cites holds each citation's cites after processing: sorted, with
+	// positions, citation numbers and disambiguation states.
+	Cites [][]*Cite
+	// CountTaints reports whether the style is a note style with a
+	// disambiguate condition: citeproc-js then re-renders an item's
+	// citations when it is cited a second time.
+	CountTaints bool
+	// Numeric reports whether the style renders citation-number: only
+	// then does renumbering re-render an item's citations.
+	Numeric bool
 }
 
 // Process renders a document's citations and its bibliography, in the
@@ -104,12 +122,32 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 		cs.sortCites(cites) // again, in case keys use citation-number
 	}
 	e.positions(cits, citations)
+	var trace *Trace
+	if e.Trace {
+		trace = &Trace{Cites: cits, Numeric: e.numericStyle()}
+		if e.Style.Class == csl.ClassNote {
+			visit := func(el csl.Element) bool {
+				if ch, ok := el.(*csl.Choose); ok {
+					for _, b := range ch.Branches {
+						if b.Disambiguate != nil {
+							trace.CountTaints = true
+						}
+					}
+				}
+				return !trace.CountTaints
+			}
+			csl.Walk(e.Style.Citation.Layout.Children, visit)
+			for _, m := range e.Style.Macros {
+				csl.Walk(m.Children, visit)
+			}
+		}
+	}
 	e.disambiguate(bibCites)
 	for _, cites := range cits {
 		cs.sortCites(cites) // and again, for year-suffix keys
 	}
 
-	res := &Result{}
+	res := &Result{Trace: trace}
 	for _, cites := range cits {
 		if n := narrative[len(res.Citations)]; n != nil {
 			res.Citations = append(res.Citations, e.renderNarrative(n, cites))
@@ -129,15 +167,40 @@ func (e *Engine) positions(cits [][]*Cite, citations []CitationInput) {
 	firstNote := map[string]int{}
 	lastNote := map[string]int{}
 	dist := e.Style.Citation.NearNoteDistance
-	var prev *Cite
-	prevLen := 0
+	// In a note style, citations in the text (note 0) and in notes are
+	// separate sequences for ibid, as in citeproc-js. prevLen is the
+	// number of cites in the previous citation, or in the previous note
+	// for citations in notes.
+	type stream struct {
+		prev    *Cite
+		prevLen int
+		note    int // the note of the previous citation
+		noteLen int // cites so far in that note
+	}
+	var inText, inNotes stream
+	note := e.Style.Class == csl.ClassNote
 	for i, cites := range cits {
-		note := citations[i].NoteNumber
+		st := &inText
+		n := citations[i].NoteNumber
+		if note && n > 0 {
+			st = &inNotes
+		}
+		prev, prevLen := st.prev, st.prevLen
+		if st == &inNotes {
+			if n == st.note {
+				// Another citation in the same note: the cites before it
+				// in the note count.
+				prevLen = st.noteLen
+			} else {
+				prevLen = st.noteLen
+				st.noteLen = 0
+			}
+		}
 		for j, c := range cites {
 			id := c.Item.ID()
 			if _, ok := firstNote[id]; !ok {
 				c.Position = First
-				firstNote[id] = note
+				firstNote[id] = n
 			} else {
 				c.Position = Subsequent
 				c.FirstNote = firstNote[id]
@@ -149,14 +212,25 @@ func (e *Engine) positions(cits [][]*Cite, citations []CitationInput) {
 						c.Position = IbidWithLocator
 					}
 				}
-				if last := lastNote[id]; note > 0 && last > 0 && note-last <= dist {
+				if last := lastNote[id]; n > 0 && last > 0 && n-last <= dist {
 					c.NearNote = true
 				}
 			}
-			lastNote[id] = note
+			if c.FixPosition != nil {
+				c.Position = *c.FixPosition
+			}
+			if c.FixNearNote != nil {
+				c.NearNote = *c.FixNearNote
+			}
+			lastNote[id] = n
 			prev = c
 		}
-		prevLen = len(cites)
+		st.prev = prev
+		st.prevLen = len(cites)
+		if st == &inNotes {
+			st.note = n
+			st.noteLen += len(cites)
+		}
 	}
 }
 
@@ -164,8 +238,14 @@ func (e *Engine) positions(cits [][]*Cite, citations []CitationInput) {
 // ambiguity checks. Locators are left out (hayagriva keeps them unset
 // during disambiguation, csl/mod.rs:2565).
 func (e *Engine) citeText(c *Cite) (string, *ctx) {
-	cc := &Cite{Item: c.Item, State: c.State, CitationNumber: c.CitationNumber}
+	return e.citeTextAt(c, Subsequent)
+}
+
+// citeTextAt is citeText for a cite in a given position.
+func (e *Engine) citeTextAt(c *Cite, pos Position) (string, *ctx) {
+	cc := &Cite{Item: c.Item, State: c.State, CitationNumber: c.CitationNumber, Position: pos}
 	x := e.newCtx(c.Item, cc, false)
+	x.ambiguity = true
 	out := x.elements(e.Style.Citation.Layout.Children, "")
 	tidy(out, e.Locale.PunctuationInQuote())
 	return Plain(out), x
@@ -173,10 +253,15 @@ func (e *Engine) citeText(c *Cite) (string, *ctx) {
 
 // ambiguous groups cites whose items render the same.
 func (e *Engine) ambiguous(cites []*Cite) [][]*Cite {
+	return e.ambiguousAt(cites, Subsequent)
+}
+
+// ambiguousAt is ambiguous for cites in a given position.
+func (e *Engine) ambiguousAt(cites []*Cite, pos Position) [][]*Cite {
 	byText := map[string][]*Cite{}
 	var keys []string
 	for _, c := range cites {
-		t, _ := e.citeText(c)
+		t, _ := e.citeTextAt(c, pos)
 		if _, ok := byText[t]; !ok {
 			keys = append(keys, t)
 		}
@@ -196,20 +281,27 @@ func (e *Engine) ambiguous(cites []*Cite) [][]*Cite {
 // cites holds one cite per registered item, in bibliography order.
 func (e *Engine) disambiguate(cites []*Cite) {
 	cit := e.Style.Citation
-	usesCondition := false
+	conditions := 0 // disambiguate conditions in the style
 	check := func(el csl.Element) bool {
 		if ch, ok := el.(*csl.Choose); ok {
 			for _, b := range ch.Branches {
 				if b.Disambiguate != nil {
-					usesCondition = true
+					conditions++
 				}
 			}
 		}
-		return !usesCondition
+		return true
 	}
 	csl.Walk(cit.Layout.Children, check)
 	for _, m := range e.Style.Macros {
 		csl.Walk(m.Children, check)
+	}
+	usesCondition := conditions > 0
+	if cit.DisambiguateAddNames || cit.DisambiguateAddGivenname {
+		// citeproc-js turns on more than one condition only when names
+		// can't be added: otherwise each further level goes back to
+		// adding names, and the level stays at 1 (bugreports_EnvAndUrb).
+		conditions = min(conditions, 1)
 	}
 	if !cit.DisambiguateAddNames && !cit.DisambiguateAddGivenname && !cit.DisambiguateAddYearSuffix && !usesCondition {
 		return
@@ -228,8 +320,21 @@ func (e *Engine) disambiguate(cites []*Cite) {
 	}
 	if usesCondition {
 		for _, g := range e.ambiguous(cites) {
-			for _, c := range g {
-				c.State.Disambiguate = true
+			// Turn the conditions on one at a time; a cite that differs
+			// from the rest of its group keeps the level that did it.
+			pending := g
+			for level := 1; level <= conditions && len(pending) > 1; level++ {
+				for _, c := range pending {
+					c.State.Disambiguate = level
+				}
+				res := e.resolved(pending)
+				var next []*Cite
+				for _, c := range pending {
+					if !res[c] {
+						next = append(next, c)
+					}
+				}
+				pending = next
 			}
 		}
 	}
@@ -570,12 +675,15 @@ func (x *ctx) citeAffixes(c *Cite, out *Node) *Node {
 			}
 			first = false
 			if l.term {
-				applyCase(l, csl.CaseCapitalizeFirst, x.english)
+				applyCase(l, csl.CaseCapitalizeFirst, x.english, x.special)
 			}
 		})
 	}
 	affix := func(s string) *Node {
-		n := x.quoted(s)
+		// Cite affixes carry rich text, like item fields.
+		x.straightQuotes = true
+		n := x.richText(s)
+		x.straightQuotes = false
 		n.leaves(func(l *Node) {
 			if l.Quote == 2 {
 				l.stay = true
@@ -584,6 +692,20 @@ func (x *ctx) citeAffixes(c *Cite, out *Node) *Node {
 		return n
 	}
 	return seq(affix(c.Prefix), out, affix(c.Suffix))
+}
+
+// capitalizeLeadingTerm capitalizes the first leaf of n if it is a term.
+func capitalizeLeadingTerm(n *Node, english bool) {
+	first := true
+	n.leaves(func(l *Node) {
+		if !first || l.Text == "" {
+			return
+		}
+		first = false
+		if l.term {
+			applyCase(l, csl.CaseCapitalizeFirst, english, nil)
+		}
+	})
 }
 
 // sentencePrefix reports whether a cite prefix of more than one word ends
@@ -626,7 +748,17 @@ func (e *Engine) renderCitation(cites []*Cite) *Node {
 		// (2000)"), so without the layout's parentheses, as in Pandoc.
 		affixes = csl.Affixes{}
 	}
-	out := c0(e).wrap(body, lay.Formatting, affixes, "", false)
+	if e.Style.Class == csl.ClassNote && cites[0].Prefix == "" {
+		// A note starts a sentence: citeproc-js capitalizes a term
+		// that opens the citation ("Ibid.").
+		capitalizeLeadingTerm(body, c0(e).english)
+	}
+	// citeproc-js formats the citation layout's affixes with its content:
+	// <b>([1]–[3])</b>, not (<b>[1]–[3]</b>).
+	out := c0(e).wrap(body, csl.Formatting{}, affixes, "", false)
+	if f := lay.Formatting; !f.IsZero() && out != nil {
+		out = &Node{Children: []*Node{out}, Fmt: f}
+	}
 	tidy(out, e.Locale.PunctuationInQuote())
 	return out
 }
@@ -639,16 +771,21 @@ func (e *Engine) collapseNames(cites []*Cite) *Node {
 	cit := e.Style.Citation
 	var groups [][]renderedCite
 	index := map[string]int{}
+	suffixes := cit.Collapse == csl.CollapseYearSuffix || cit.Collapse == csl.CollapseYearSuffixRanged
+	// As in citeproc-js, cites with the same names are moved together
+	// only in a sorted citation; otherwise only neighbours group.
+	anywhere := cit.Sort != nil && len(cit.Sort.Keys) > 0
 	for _, c := range cites {
 		r := e.renderCite(c)
-		if i, ok := index[r.names]; ok && r.names != "" {
+		// Cites without names group only to collapse year-suffixes
+		// ("(1965a,b)").
+		if i, ok := index[r.names]; ok && (r.names != "" || suffixes) && (anywhere || i == len(groups)-1) {
 			groups[i] = append(groups[i], r)
 			continue
 		}
 		index[r.names] = len(groups)
 		groups = append(groups, []renderedCite{r})
 	}
-	suffixes := cit.Collapse == csl.CollapseYearSuffix || cit.Collapse == csl.CollapseYearSuffixRanged
 	collapse := cit.Collapse != ""
 	var out []*Node
 	for gi, g := range groups {
@@ -908,8 +1045,7 @@ func (e *Engine) renderBibliography(cites []*Cite) []BibItem {
 		}
 		prevNames, prevEach = names, each
 		pq := e.Locale.PunctuationInQuote()
-		tidy(ent.First, pq)
-		tidy(ent.Rest, pq)
+		tidyEntry(ent, pq)
 		out = append(out, BibItem{Item: c.Item, Entry: ent})
 	}
 	return out

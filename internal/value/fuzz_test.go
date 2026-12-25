@@ -92,5 +92,18 @@ func FuzzParseRichText(f *testing.F) {
 		if got := b.String(); len(got) > len(s) {
 			t.Fatalf("ParseRichText(%q) produced longer text %q", s, got)
 		}
+		// The tree holds the same text as the spans.
+		var tb strings.Builder
+		var walk func([]RichNode)
+		walk = func(ns []RichNode) {
+			for _, n := range ns {
+				tb.WriteString(n.Text)
+				walk(n.Children)
+			}
+		}
+		walk(ParseRichTree(s))
+		if tb.String() != b.String() {
+			t.Fatalf("ParseRichTree(%q) text %q, ParseRichText %q", s, tb.String(), b.String())
+		}
 	})
 }

@@ -262,6 +262,12 @@ func (p *parser) term(n *node) *Term {
 		// Plain-text term. Leading and trailing spaces are significant
 		// (e.g. <term name="bc"> B.C.E.</term>), so the text is not trimmed.
 		t.Single = n.text.String()
+		if strings.TrimSpace(t.Single) == "" && strings.ContainsAny(t.Single, "\n\r") {
+			// Only the layout of the XML file, as in
+			// <term name="and others">\n  </term>: citeproc-js reads
+			// it as an empty term.
+			t.Single = ""
+		}
 		t.Multiple = t.Single
 	case single == nil:
 		t.Single, t.Multiple = *multiple, *multiple

@@ -77,6 +77,8 @@ func runDir(t *testing.T, dir, prefix string) {
 			t.Errorf("parsing fixture: %v", err) // a runner bug, not a processor failure
 			continue
 		}
+		// hayagriva links URLs and DOIs; citeproc-js does not.
+		f.LinkURLs = prefix == "hayagriva/"
 		res := Run(f)
 		sum.add(res)
 		if res.Outcome == Pass && !listed[key] {

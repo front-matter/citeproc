@@ -28,8 +28,10 @@ func init() {
 
 // applyCase transforms the text of n's leaves. english reports whether the
 // item is in English: title case applies to English items only. NoCase and
-// Verbatim leaves keep their text but still count for word boundaries.
-func applyCase(n *Node, tc csl.TextCase, english bool) {
+// Verbatim leaves keep their text but still count for word boundaries. sc
+// holds the language's case mappings (unicode.TurkishCase), nil for the
+// default ones.
+func applyCase(n *Node, tc csl.TextCase, english bool, sc unicode.SpecialCase) {
 	if n == nil || tc == "" || (tc == csl.CaseTitle && !english) {
 		return
 	}
@@ -49,20 +51,20 @@ func applyCase(n *Node, tc csl.TextCase, english bool) {
 	case csl.CaseLowercase:
 		for i := range rs {
 			if !protect[i] {
-				rs[i] = unicode.ToLower(rs[i])
+				rs[i] = sc.ToLower(rs[i])
 			}
 		}
 	case csl.CaseUppercase:
 		for i := range rs {
 			if !protect[i] {
-				rs[i] = unicode.ToUpper(rs[i])
+				rs[i] = sc.ToUpper(rs[i])
 			}
 		}
 	case csl.CaseCapitalizeFirst:
 		for i, r := range rs {
 			if unicode.IsLetter(r) {
 				if !protect[i] {
-					rs[i] = unicode.ToUpper(r)
+					rs[i] = sc.ToUpper(r)
 				}
 				break
 			}
@@ -70,13 +72,13 @@ func applyCase(n *Node, tc csl.TextCase, english bool) {
 	case csl.CaseCapitalizeAll:
 		for _, w := range words(rs) {
 			if !protect[w.start] && isLower(rs[w.start:w.end]) {
-				rs[w.start] = unicode.ToUpper(rs[w.start])
+				rs[w.start] = sc.ToUpper(rs[w.start])
 			}
 		}
 	case csl.CaseSentence:
-		sentenceCase(rs, protect)
+		sentenceCase(rs, protect, sc)
 	case csl.CaseTitle:
-		titleCase(rs, protect)
+		titleCase(rs, protect, sc)
 	}
 	var b strings.Builder
 	cur := 0
@@ -144,21 +146,26 @@ func isUpper(rs []rune) bool {
 // sentenceCase follows CSL 1.0.2: an all-upper-case string is lower-cased
 // except for its first character; otherwise only the first word is
 // capitalized, if it is lower-case.
-func sentenceCase(rs []rune, protect []bool) {
+func sentenceCase(rs []rune, protect []bool, sc unicode.SpecialCase) {
 	ws := words(rs)
 	if len(ws) == 0 {
 		return
 	}
+	// As citeproc-js, every word after the first is lower-cased and the
+	// first is capitalized. An all-caps string is lower-cased first, as
+	// CSL 1.0.2 asks ("ALL CAPS" → "All caps").
+	from := ws[0].end
 	if isUpper(rs) {
-		for i := range rs {
-			if !protect[i] {
-				rs[i] = unicode.ToLower(rs[i])
-			}
+		from = 0
+	}
+	for i := from; i < len(rs); i++ {
+		if !protect[i] {
+			rs[i] = sc.ToLower(rs[i])
 		}
 	}
 	w := ws[0]
-	if !protect[w.start] && isLower(rs[w.start:w.end]) {
-		rs[w.start] = unicode.ToUpper(rs[w.start])
+	if !protect[w.start] {
+		rs[w.start] = sc.ToUpper(rs[w.start])
 	}
 }
 
@@ -166,7 +173,7 @@ func sentenceCase(rs []rune, protect []bool) {
 // are capitalized, except stop words that neither start nor end the
 // string nor follow a colon; words with capitals are left alone (so "UK"
 // stays "UK").
-func titleCase(rs []rune, protect []bool) {
+func titleCase(rs []rune, protect []bool, sc unicode.SpecialCase) {
 	ws := words(rs)
 	for k, w := range ws {
 		if protect[w.start] || !isLower(rs[w.start:w.end]) {
@@ -186,7 +193,7 @@ func titleCase(rs []rune, protect []bool) {
 		if w.end-w.start == 1 && k > 0 && !afterColon(rs, ws[k-1].end, w.start) {
 			continue
 		}
-		rs[w.start] = unicode.ToUpper(rs[w.start])
+		rs[w.start] = sc.ToUpper(rs[w.start])
 	}
 }
 

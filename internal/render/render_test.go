@@ -59,7 +59,8 @@ func TestTidy(t *testing.T) {
 		{"period then comma", seq(leaf("Ed."), leaf(", B")), false, "Ed., B"},
 		{"colon then period", seq(leaf("A:"), leaf(".")), false, "A:"},
 		{"double space", seq(leaf("A "), leaf(" B")), false, "A B"},
-		{"space before comma", seq(leaf("A "), leaf(", B")), false, "A, B"},
+		{"space before comma kept, as citeproc-js does", seq(leaf("A "), leaf(", B")), false, "A , B"},
+		{"space before parenthesis", seq(leaf("A "), leaf(")")), false, "A)"},
 		{"punctuation into quotes", seq(quoted("Title"), leaf(". Next")), true, "“Title.” Next"},
 		{"merge inside quotes", seq(quoted("Why?"), leaf(".")), true, "“Why?”"},
 		{"punctuation outside quotes", seq(quoted("Title"), leaf(".")), false, "“Title”."},
@@ -99,12 +100,13 @@ func TestApplyCase(t *testing.T) {
 		{"Hello World", csl.CaseLowercase, "hello world"},
 		{"Hello", csl.CaseUppercase, "HELLO"},
 		{"ALL CAPS TITLE", csl.CaseSentence, "All caps title"},
-		{"a mixed Case", csl.CaseSentence, "A mixed Case"},
+		// citeproc-js lower-cases the other words (textcase_SentenceCapitalization).
+		{"a mixed Case", csl.CaseSentence, "A mixed case"},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.tc)+"/"+tt.in, func(t *testing.T) {
 			n := leaf(tt.in)
-			applyCase(n, tt.tc, true)
+			applyCase(n, tt.tc, true, nil)
 			if n.Text != tt.want {
 				t.Errorf("applyCase(%q, %s) = %q, want %q", tt.in, tt.tc, n.Text, tt.want)
 			}
@@ -112,14 +114,14 @@ func TestApplyCase(t *testing.T) {
 	}
 	t.Run("nocase across leaves", func(t *testing.T) {
 		n := seq(leaf("a study of "), &Node{Text: "eBay", NoCase: true}, leaf(" sellers"))
-		applyCase(n, csl.CaseTitle, true)
+		applyCase(n, csl.CaseTitle, true, nil)
 		if got, want := Plain(n), "A Study of eBay Sellers"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 	t.Run("title case only for English", func(t *testing.T) {
 		n := leaf("la vie en rose")
-		applyCase(n, csl.CaseTitle, false)
+		applyCase(n, csl.CaseTitle, false, nil)
 		if n.Text != "la vie en rose" {
 			t.Errorf("got %q", n.Text)
 		}
@@ -160,7 +162,7 @@ func TestRoman(t *testing.T) {
 }
 
 func FuzzQuoted(f *testing.F) {
-	for _, s := range []string{`a "b 'c' d" e`, `'09`, `“x”`, `"`, `''`, `a'b`} {
+	for _, s := range []string{`a "b 'c' d" e`, `'09`, `“x”`, `"`, `''`, `a'b`, `'<i>T</i>'`, `“My ‘A’ <b>and</b> B”`, `<i>a <i>b</i></i>`, `<span class="nocase">"x"</span>`} {
 		f.Add(s)
 	}
 	chain, err := locale.New(&csl.Style{}, "en-US", locale.FSLoader(os.DirFS(filepath.Join("..", "..", "locales"))))
@@ -172,6 +174,9 @@ func FuzzQuoted(f *testing.F) {
 		n := c.quoted(s)
 		tidy(n, true)
 		_ = HTML(n)
+		r := c.richText(s)
+		tidy(r, true)
+		_ = HTML(r)
 	})
 }
 
@@ -184,7 +189,7 @@ func FuzzApplyCase(f *testing.F) {
 		for _, tc := range []csl.TextCase{csl.CaseTitle, csl.CaseSentence, csl.CaseCapitalizeAll, csl.CaseCapitalizeFirst, csl.CaseLowercase, csl.CaseUppercase} {
 			n := seq(leaf(a), &Node{Text: b, NoCase: true}, leaf(a))
 			before := utf8.RuneCountInString(Plain(n))
-			applyCase(n, tc, true)
+			applyCase(n, tc, true, nil)
 			// Case mapping is rune for rune: no text is lost or added, and
 			// protected text is kept.
 			if got := utf8.RuneCountInString(Plain(n)); got != before {
@@ -192,4 +197,29 @@ func FuzzApplyCase(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestStartsRomanesque(t *testing.T) {
+	tests := []struct {
+		in   string
+		want bool
+	}{
+		{"and", true},
+		{"&", true},
+		{"und", true},
+		{"és", true},
+		{"и", true},
+		{"και", true},
+		{"ו\u2008", false}, // Hebrew vav is joined to the next word
+		{"של", true},
+		{"等", false},
+		{"と", false},
+		{"", false},
+		{"1", false},
+	}
+	for _, tt := range tests {
+		if got := startsRomanesque(tt.in); got != tt.want {
+			t.Errorf("startsRomanesque(%q) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
 }

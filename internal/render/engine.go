@@ -3,6 +3,7 @@ package render
 import (
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/front-matter/citeproc/internal/csl"
 	"github.com/front-matter/citeproc/internal/locale"
@@ -41,6 +42,11 @@ type Cite struct {
 	Suffix   string
 	Position Position
 	NearNote bool
+	// FixPosition and FixNearNote, if set, override the computed position
+	// and near-note, as citeproc-js's citationItems "position" and
+	// "near-note" do.
+	FixPosition *Position
+	FixNearNote *bool
 	// FirstNote is the note number of the item's first citation, 0 if
 	// unknown.
 	FirstNote int
@@ -65,8 +71,10 @@ type ItemState struct {
 	// GivenAll, if above 0, expands every name to at least that level
 	// (used to try out expansions without building a map).
 	GivenAll int
-	// Disambiguate makes disambiguate="true" conditions true.
-	Disambiguate bool
+	// Disambiguate is how many disambiguate="true" conditions are true,
+	// counted in the order a render meets them, as in citeproc-js: they
+	// are turned on one at a time until the cites differ.
+	Disambiguate int
 	// YearSuffix is the item's year-suffix, 1 for "a"; 0 for none.
 	YearSuffix int
 }
@@ -91,6 +99,10 @@ type Engine struct {
 	// CiteLink, if set, returns the href each cite links to in HTML
 	// ("" for no link).
 	CiteLink func(Item) string
+	// LinkURLs makes URL, DOI, PMID and PMCID values links in HTML output.
+	LinkURLs bool
+	// Trace makes Process fill in Result.Trace (test-suite runner only).
+	Trace bool
 
 	once     sync.Once
 	implicit bool // the style never renders year-suffix itself
@@ -121,7 +133,7 @@ func (e *Engine) scan() {
 		check := func(el csl.Element) bool {
 			if t, ok := el.(*csl.Text); ok && t.Source == csl.TextVariable {
 				switch t.Name {
-				case "year-suffix":
+				case "year-suffix", "citation-label":
 					uses = true
 				case "citation-number":
 					e.numeric = true
@@ -164,9 +176,74 @@ type Entry struct {
 func (e *Engine) BibEntry(it Item, num int) Entry {
 	ent := e.bibEntry(e.newCtx(it, &Cite{Item: it, CitationNumber: num}, true))
 	pq := e.Locale.PunctuationInQuote()
+	tidyEntry(ent, pq)
+	return ent
+}
+
+// tidyEntry fixes an entry's punctuation. With second-field-align, as in
+// citeproc-js, the right-inline part loses its trailing white space (a
+// last ". " suffix); an entry that isn't split keeps it.
+func tidyEntry(ent Entry, pq bool) {
 	tidy(ent.First, pq)
 	tidy(ent.Rest, pq)
-	return ent
+	if ent.First != nil && ent.Rest != nil {
+		trimTrailingSpace(ent.Rest)
+	}
+	if ent.First == nil {
+		hoistLeadingSpace(ent.Rest)
+	}
+}
+
+// trimTrailingSpace trims trailing spaces from n's last non-empty leaf.
+func trimTrailingSpace(n *Node) {
+	var last *Node
+	n.leaves(func(l *Node) {
+		if l.Text != "" {
+			last = l
+		}
+	})
+	if last != nil && !last.Verbatim {
+		last.Text = strings.TrimRight(last.Text, " ")
+	}
+}
+
+// hoistLeadingSpace moves a space that starts an entry's first display
+// block out of the block, as citeproc-js does when the block is first in
+// the entry: "<div class="csl-entry"> <div class="csl-left-margin">N.d."
+// (bugreports_NoCaseEscape).
+func hoistLeadingSpace(n *Node) {
+	for n != nil && n.Display == "" {
+		var next *Node
+		for i, c := range n.Children {
+			if c.empty() {
+				continue
+			}
+			if c.Display != "" {
+				if l := firstLeaf(c); l != nil && !l.Verbatim && strings.HasPrefix(l.Text, " ") {
+					l.Text = strings.TrimLeft(l.Text, " ")
+					n.Children = append(n.Children[:i:i], append([]*Node{leaf(" ")}, n.Children[i:]...)...)
+				}
+				return
+			}
+			next = c
+			break
+		}
+		if next == nil || next.Children == nil {
+			return
+		}
+		n = next
+	}
+}
+
+// firstLeaf returns n's first non-empty leaf.
+func firstLeaf(n *Node) *Node {
+	var first *Node
+	n.leaves(func(l *Node) {
+		if first == nil && l.Text != "" {
+			first = l
+		}
+	})
+	return first
 }
 
 // bibEntry renders c's item through the bibliography layout, without
@@ -183,25 +260,59 @@ func (e *Engine) bibEntry(c *ctx) Entry {
 			ent.Rest = c.wrap(rest, lay.Formatting, lay.Affixes, "", false)
 		} else {
 			ent.First = c.wrap(ent.First, lay.Formatting, csl.Affixes{Prefix: lay.Prefix}, "", false)
-			ent.Rest = c.wrap(rest, lay.Formatting, csl.Affixes{Suffix: lay.Suffix}, "", false)
+			ent.Rest = c.layoutSuffix(rest, lay.Formatting, csl.Affixes{Suffix: lay.Suffix})
 		}
 	} else {
-		ent.Rest = c.wrap(c.elements(lay.Children, ""), lay.Formatting, lay.Affixes, "", false)
+		ent.Rest = c.layoutSuffix(c.elements(lay.Children, ""), lay.Formatting, lay.Affixes)
 	}
 	return ent
 }
 
+// layoutSuffix wraps a bibliography entry in the layout's formatting and
+// affixes. As citeproc-js does, a suffix goes inside the entry's last
+// display element, if the entry ends with one.
+func (c *ctx) layoutSuffix(n *Node, f csl.Formatting, a csl.Affixes) *Node {
+	if a.Suffix == "" || n.empty() {
+		return c.wrap(n, f, a, "", false)
+	}
+	last := n
+	for last.Display == "" {
+		var next *Node
+		for i := len(last.Children) - 1; i >= 0; i-- {
+			if !last.Children[i].empty() {
+				next = last.Children[i]
+				break
+			}
+		}
+		if next == nil {
+			return c.wrap(n, f, a, "", false)
+		}
+		last = next
+	}
+	last.Children = append(last.Children, leaf(a.Suffix))
+	return c.wrap(n, f, csl.Affixes{Prefix: a.Prefix}, "", false)
+}
+
 // ctx is the state for rendering one cite or bibliography entry.
 type ctx struct {
-	e     *Engine
-	style *csl.Style
-	loc   *locale.Chain
-	item  Item
-	cite  *Cite
-	bib   bool
-	scope csl.InheritableNameOptions
+	// disambiguated counts the disambiguate="true" conditions made
+	// true so far in this render (ItemState.Disambiguate).
+	disambiguated int
+	e             *Engine
+	style         *csl.Style
+	loc           *locale.Chain
+	item          Item
+	cite          *Cite
+	bib           bool
+	scope         csl.InheritableNameOptions
 
 	english bool
+	// special holds the item language's case mappings, nil for the
+	// default ones.
+	special unicode.SpecialCase
+	// straightQuotes makes quoted pair only straight quotation marks, as
+	// citeproc-js does in cite affixes; curly marks stay as typed.
+	straightQuotes bool
 	// suppressed holds the variables a cs:substitute has rendered; they
 	// render empty for the rest of the entry.
 	suppressed map[string]bool
@@ -216,7 +327,10 @@ type ctx struct {
 	// sorting renders a sort key: names family first, dates and numbers
 	// as fixed-width keys. sortKey holds the key's names overrides.
 	sorting bool
-	sortKey *csl.SortKey
+	// ambiguity renders a cite for ambiguity checks: as in citeproc-js,
+	// the accessed date doesn't tell items apart.
+	ambiguity bool
+	sortKey   *csl.SortKey
 	// suffixDone records that the implicit year-suffix was written.
 	suffixDone bool
 	// namesDepth tracks nested cs:names (through cs:substitute); the
@@ -249,6 +363,9 @@ func (e *Engine) newCtx(it Item, cite *Cite, bib bool) *ctx {
 	}
 	lang := it.Var("language")
 	c.english = lang == "" || locale.IsEnglish(lang)
+	if p, _, _ := strings.Cut(strings.ToLower(lang), "-"); p == "tr" || p == "az" {
+		c.special = unicode.TurkishCase
+	}
 	if lang == "" && !locale.IsEnglish(e.Locale.Lang()) {
 		c.english = false
 	}
@@ -286,6 +403,18 @@ func (c *ctx) variable(name string) string {
 			return yearSuffix(st.YearSuffix)
 		}
 		return ""
+	case "citation-label":
+		// As citeproc-js, a missing label is generated, and the
+		// year-suffix goes on the label rather than on the date.
+		label := c.item.Var(name)
+		if label == "" {
+			label = c.citationLabel()
+		}
+		if st := c.state(); st.YearSuffix > 0 {
+			label += yearSuffix(st.YearSuffix)
+			c.suffixDone = true
+		}
+		return label
 	case "first-reference-note-number":
 		if c.cite != nil && c.cite.FirstNote > 0 && !c.bib {
 			return itoa(c.cite.FirstNote)
@@ -329,6 +458,9 @@ func (c *ctx) names(name string) []value.Name {
 
 func (c *ctx) date(name string) (value.Date, bool) {
 	if c.suppressed[name] {
+		return value.Date{}, false
+	}
+	if c.ambiguity && name == "accessed" {
 		return value.Date{}, false
 	}
 	d, ok := c.item.Date(name)

@@ -31,7 +31,7 @@ func (c *ctx) dateEl(d *csl.Date) *Node {
 		return nil
 	}
 	c.used(d.Variable)
-	applyCase(content, d.TextCase, c.english)
+	applyCase(content, d.TextCase, c.english, c.special)
 	if d.IsLocalized() {
 		// A localized date's own formatting and affixes come from the
 		// locale; the style's cs:date adds its own around them.
@@ -105,12 +105,12 @@ func (c *ctx) renderDate(d value.Date, parts []*csl.DatePart, delim string) *Nod
 	if d.End.IsZero() {
 		return seq(join(start, delim), leaf(rangeDelim(parts, csl.PartYear)))
 	}
-	end := c.datePartsFor(d.End, 0, parts)
+	end := c.datePartsFor(d.End, d.EndSeason, parts)
 	diff := csl.PartDay
 	switch {
 	case d.Start.Year != d.End.Year:
 		diff = csl.PartYear
-	case d.Start.Month != d.End.Month:
+	case d.Start.Month != d.End.Month, d.Season != d.EndSeason:
 		diff = csl.PartMonth
 	}
 	inRange := func(p *csl.DatePart) bool {
@@ -217,7 +217,7 @@ func (c *ctx) datePart(dp value.DatePart, season int, p *csl.DatePart) *Node {
 	if p.StripPeriods {
 		stripPeriods(content)
 	}
-	applyCase(content, p.TextCase, c.english)
+	applyCase(content, p.TextCase, c.english, c.special)
 	return c.wrapAffix(content, p.Formatting, p.Affixes)
 }
 
