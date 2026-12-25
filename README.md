@@ -6,7 +6,7 @@
 
 citeproc is a [Citation Style Language](http://citationstyles.org/) (CSL) 1.0.2 cite processor written in Go. It renders citations and bibliographies from CSL-JSON items (as exported by Zotero) as HTML compatible with citeproc-js, or as plain text.
 
-The library is pre-release. APA 7 is the verified style: citeproc passes 668 of the 845 fixtures of the official CSL test suite, including 225 of the 263 that use only APA's features. MLA, Vancouver and other styles render, but are not yet verified. See [docs/spike-report.md](docs/spike-report.md) for the current state and the plan to the first release.
+The library is pre-release. APA 7 is the verified style: citeproc passes 844 of the 845 fixtures of the official CSL test suite (the other needs a citeproc-js plugin), and APA in German (de-DE) is checked against German APA 7 guides. MLA, Vancouver and other styles render, but are not yet verified. See [docs/spike-report.md](docs/spike-report.md) for the current state and the plan to the first release.
 
 ## Usage
 

@@ -238,7 +238,7 @@ decision for the Go port.
 | | `test_alphanumeric_disambiguation`, `issue_48` | No: hayagriva's alphanumeric label generator | — |
 | `tests/citeproc.rs` | `test_parse_tests`, `test_local_files`, `test_single_file`, `write_passing` | **Yes**, as the runner, `-run` filtering and `-update-pass` | `internal/testsuite` |
 | | `purposes` (APA author / narrative / year / full) | **Yes** | `testdata/apa/` golden |
-| | `case_folding` (`de-DE` suppresses title case) | **Yes** | `internal/render` or a `testdata/` golden |
+| | `case_folding` (`de-DE` suppresses title case) | **Yes**, done | `testdata/apa/de-DE-bibliography.txt` |
 | | `access_date`, `no_author` | No: BibLaTeX input | — |
 | `tests/archiver.rs` | `no_dupe_id` + generator | No: CBOR archive | — |
 | `src/lib.rs`, `src/io.rs`, `src/interop.rs`, `src/selectors/parser.rs` | selectors, YAML round-trips, BibLaTeX conversion, selector parser | No: out of scope | — |

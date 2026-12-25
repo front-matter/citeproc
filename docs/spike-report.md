@@ -58,6 +58,11 @@ goldmark extension.
 
 ## Test numbers
 
+These are the numbers at the end of the spike. At v0.2, 844 of the 845
+suite fixtures pass (1 skipped), all 263 of the APA subset, 14 of 14 APA
+goldens (including two in de-DE) and 8 of 17 hayagriva fixtures; the
+ratchet lists 866 fixtures.
+
 | | Result |
 |---|---|
 | CSL test suite, all 845 fixtures | **668 pass**, 31 fail, 146 skipped |
@@ -182,8 +187,27 @@ parser ahead of goldmark's link parser and its Linkify extension.
 
 ## Gaps
 
-- **Not verified:** APA's de-DE and es-ES conventions (plan.md §7, question
-  4); note styles; MLA and Vancouver beyond the unit tests.
+- **Not verified:** ~~APA's de-DE conventions~~ (checked in v0.2, see
+  below); es-ES; note styles; MLA and Vancouver beyond the unit tests.
+- **APA in German (de-DE)**, checked in v0.2 against
+  [Scribbr's German APA 7 handbook](https://www.scribbr.de/wp-content/uploads/2023/10/Die-deutschen-APA-Richtlinien-7-Auflage_Scribbr.pdf)
+  and the [Uni Siegen summary](https://www.uni-siegen.de/files/default/media/documents/2026-07/apa_zitierregeln_kurzuebersicht.pdf)
+  (goldens `testdata/apa/de-DE-*.txt`). The processor matches: Hrsg., S.,
+  Aufl., Bd., Übers., "et al.", German titles keep their case, English
+  periodical titles are title-cased, "von Bergen" sorts under V. Five
+  differences come from `styles/apa.csl` or the de-DE locale, not the
+  processor, and citeproc-js renders them the same way:
+  - a comma before "&" ("Meyer, E., & Wagner, F."); the German guides
+    omit it;
+  - "2021, Mai 4"; the guides write "2021, 4. Mai" (the style fixes the
+    month-day order);
+  - "o. J."; Scribbr writes "o. D." (both are in use);
+  - "Abgerufen 15. März 2023, von"; Scribbr writes "Abgerufen am";
+  - "(Ursprünglich erschienen 1900)"; Scribbr writes "(Originalquelle
+    veröffentlicht 1900)".
+
+  Fixing them means a German variant of the APA style or upstream
+  changes to the CSL style and locale repositories.
 - **Not implemented:**
   - ~~citation labels and trigraphs~~ (done in v0.2);
   - ~~links in HTML output~~ (done in v0.2: `Options.LinkURLs`);
@@ -211,7 +235,7 @@ stable enough for the goldmark extension, and the docs are complete.
 | The four API changes above, with tests | 2–3 days |
 | Lift the obsolete skip rules (HTML and notes in input, date ranges), and compare citations as HTML; fix what that exposes | 3–4 days |
 | Links in HTML output (`link-bibliography`), rich text in names | 1 day |
-| de-DE APA check against real examples | 1 day |
+| ~~de-DE APA check against real examples~~ (done) | 1 day |
 | Release: README, package docs and examples, changelog, goreleaser, and make `Styles`/`Locales` functions | 1 day |
 | **Total** | **8–10 days** |
 
