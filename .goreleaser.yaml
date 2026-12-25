@@ -13,13 +13,17 @@ builds:
     binary: citeproc
     env:
       - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version=v{{ .Version }}
     goos:
       - linux
       - windows
       - darwin
 
 archives:
-  - format: tar.gz
+  - formats: [tar.gz]
     # this name template makes the OS and Arch compatible with the results of `uname`.
     name_template: >-
       {{ .ProjectName }}_
@@ -31,7 +35,12 @@ archives:
     # use zip for windows archives
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+      - CHANGELOG.md
 
 changelog:
   sort: asc
@@ -39,23 +48,27 @@ changelog:
     exclude:
       - "^docs:"
       - "^test:"
+      - "^chore:"
 
-brews:
+homebrew_casks:
   - name: citeproc
+    homepage: https://github.com/front-matter/citeproc
+    description: Render citations and bibliographies with CSL styles
+    license: MIT
 
     # Git author used to commit to the repository.
     commit_author:
       name: goreleaserbot
       email: bot@goreleaser.com
 
-    # Repository to push the generated files to.
+    # The tap repository; casks go in its Casks directory (the default).
     repository:
-      # Repository owner.
-      #
-      # Templates: allowed.
       owner: front-matter
-
-      # Repository name.
-      #
-      # Templates: allowed.
       name: homebrew-citeproc
+
+    # The binaries are not signed or notarized; without this, macOS
+    # refuses to run a binary downloaded by Homebrew.
+    hooks:
+      post:
+        install_steps: |
+          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/citeproc"]

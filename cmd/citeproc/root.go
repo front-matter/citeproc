@@ -8,16 +8,32 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 
 	"github.com/spf13/cobra"
 
 	"github.com/front-matter/citeproc/internal/cli"
 )
 
+// version is set at release time by goreleaser (-X main.version=v0.2.0).
+var version = ""
+
+// buildVersion returns the release version, else the module version that
+// "go install …@v0.2.0" records, else the version of this source tree.
+func buildVersion() string {
+	if version != "" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return "v0.2"
+}
+
 // rootCmd is the base command; it only groups the subcommands.
 var rootCmd = &cobra.Command{
 	Use:           "citeproc",
-	Version:       "v0.2",
+	Version:       buildVersion(),
 	Short:         "Render citations and bibliographies with CSL styles",
 	Long:          "citeproc renders citations and bibliographies from CSL-JSON items with Citation Style Language (CSL) 1.0.2 styles.",
 	SilenceUsage:  true,

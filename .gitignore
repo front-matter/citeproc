@@ -29,3 +29,5 @@ plan.md
 
 # agent instructions
 AGENTS.md
+# goreleaser output
+dist/
