@@ -30,7 +30,7 @@ func buildVersion() string {
 	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
 		return bi.Main.Version
 	}
-	return "v0.2"
+	return "v0.2.1"
 }
 
 // rootCmd is the base command; it only groups the subcommands.
