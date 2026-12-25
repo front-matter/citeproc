@@ -60,7 +60,7 @@ func renderFixture(f *Fixture) (string, error) {
 	var err error
 	if name := strings.TrimSpace(string(f.CSL)); !strings.Contains(name, "<") {
 		// Our own goldens (testdata/apa) name an embedded style.
-		style, err = citeproc.LoadStyle(citeproc.Styles, name)
+		style, err = citeproc.LoadStyle(citeproc.Styles(), name)
 	} else {
 		style, err = citeproc.ParseStyle(f.CSL)
 	}

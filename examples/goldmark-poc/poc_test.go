@@ -27,7 +27,7 @@ func convert(t *testing.T, md string) (string, []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	style, err := citeproc.LoadStyle(citeproc.Styles, "apa")
+	style, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
 	if err != nil {
 		t.Fatal(err)
 	}

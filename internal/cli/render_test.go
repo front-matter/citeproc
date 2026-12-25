@@ -82,7 +82,7 @@ func TestRenderJSON(t *testing.T) {
 }
 
 func TestRenderStyleFile(t *testing.T) {
-	data, err := fs.ReadFile(citeproc.Styles, "apa.csl")
+	data, err := fs.ReadFile(citeproc.Styles(), "apa.csl")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ The library is pre-release. APA 7 is the verified style: citeproc passes 844 of 
 ### Library
 
 ```go
-style, err := citeproc.LoadStyle(citeproc.Styles, "apa") // or citeproc.ParseStyle(data)
+style, err := citeproc.LoadStyle(citeproc.Styles(), "apa") // or citeproc.ParseStyle(data)
 items, err := citeproc.ParseItems(file)                   // CSL-JSON; parse once, share
 proc, err := citeproc.NewProcessor(style, items, citeproc.Options{Locale: "en-US"})
 

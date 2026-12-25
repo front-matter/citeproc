@@ -32,7 +32,7 @@ type Options struct {
 	// default-locale, else "en-US".
 	Locale string
 	// Locales holds the locale files ("locales-<tag>.xml"); nil means the
-	// embedded Locales.
+	// embedded Locales().
 	Locales fs.FS
 	// CiteLink, if set, links each cite in HTML output to the href it
 	// returns for the item's key ("" for no link), as Pandoc's
@@ -122,7 +122,7 @@ func NewProcessor(style *Style, items *Items, opts Options) (*Processor, error) 
 	}
 	fsys := opts.Locales
 	if fsys == nil {
-		fsys = Locales
+		fsys = locales
 	}
 	chain, err := locale.New(style.ast, opts.Locale, localeLoader(fsys))
 	if err != nil {

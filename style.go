@@ -84,7 +84,7 @@ func localeLoader(fsys fs.FS) locale.Loader {
 		// The embedded locales can't change, so skip reading and hashing
 		// the file again (embed.FS is comparable; a non-comparable fsys
 		// has another dynamic type, so == is false without panicking).
-		if fsys == builtinLocales {
+		if fsys == locales {
 			if l, ok := builtinLocaleCache.Load(tag); ok {
 				return l.(*csl.Locale), nil
 			}
@@ -97,7 +97,7 @@ func localeLoader(fsys fs.FS) locale.Loader {
 		if err != nil {
 			return nil, fmt.Errorf("citeproc: locale %q: %w", tag, err)
 		}
-		if fsys == builtinLocales {
+		if fsys == locales {
 			builtinLocaleCache.Store(tag, l)
 		}
 		return l, nil
@@ -111,10 +111,7 @@ func localeLoader(fsys fs.FS) locale.Loader {
 var (
 	styleCache  memo[*Style]
 	localeCache memo[*csl.Locale]
-	// builtinLocales is the embedded Locales as initialized (a caller may
-	// reassign Locales), and builtinLocaleCache maps a tag to its parsed
-	// locale.
-	builtinLocales     = Locales
+	// builtinLocaleCache maps a tag to its parsed embedded locale.
 	builtinLocaleCache sync.Map
 )
 

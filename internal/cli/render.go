@@ -173,7 +173,7 @@ func loadStyle(s string) (*citeproc.Style, error) {
 		}
 		return st, nil
 	}
-	st, err := citeproc.LoadStyle(citeproc.Styles, s)
+	st, err := citeproc.LoadStyle(citeproc.Styles(), s)
 	if err != nil {
 		return nil, fmt.Errorf("%w: style %q is not embedded; pass a path to a .csl file: %w", ErrUsage, s, err)
 	}

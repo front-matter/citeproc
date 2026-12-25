@@ -29,7 +29,7 @@ const processorItems = `[
 
 func newProcessor(t *testing.T, style string) *citeproc.Processor {
 	t.Helper()
-	st, err := citeproc.LoadStyle(citeproc.Styles, style)
+	st, err := citeproc.LoadStyle(citeproc.Styles(), style)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestProcessorDependentStyle(t *testing.T) {
 }
 
 func ExampleProcessor() {
-	st, err := citeproc.LoadStyle(citeproc.Styles, "apa")
+	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
 	if err != nil {
 		panic(err)
 	}
@@ -280,7 +280,7 @@ func FuzzProcessor(f *testing.F) {
 	f.Add([]byte(`[{"id":"a"},{"id":"b","author":[{"literal":"X"}]}]`))
 	var styles []*citeproc.Style
 	for _, name := range []string{"apa", "vancouver", "modern-language-association"} {
-		st, err := citeproc.LoadStyle(citeproc.Styles, name)
+		st, err := citeproc.LoadStyle(citeproc.Styles(), name)
 		if err != nil {
 			f.Fatal(err)
 		}
@@ -361,7 +361,7 @@ func benchItems(tb testing.TB, n int) *citeproc.Items {
 func BenchmarkCitation(b *testing.B) {
 	items := benchItems(b, 200)
 	for _, name := range []string{"apa", "vancouver", "modern-language-association"} {
-		st, err := citeproc.LoadStyle(citeproc.Styles, name)
+		st, err := citeproc.LoadStyle(citeproc.Styles(), name)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -391,7 +391,7 @@ func BenchmarkBibliography200(b *testing.B) {
 		keys = append(keys, it.Key())
 	}
 	for _, name := range []string{"apa", "vancouver", "modern-language-association"} {
-		st, err := citeproc.LoadStyle(citeproc.Styles, name)
+		st, err := citeproc.LoadStyle(citeproc.Styles(), name)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -424,7 +424,7 @@ func BenchmarkBibliography200(b *testing.B) {
 // Run with -race.
 func TestProcessorConcurrent(t *testing.T) {
 	items := benchItems(t, 50)
-	st, err := citeproc.LoadStyle(citeproc.Styles, "apa")
+	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestProcessorNarrative(t *testing.T) {
 }
 
 func TestProcessorCiteLink(t *testing.T) {
-	st, err := citeproc.LoadStyle(citeproc.Styles, "apa")
+	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
 	if err != nil {
 		t.Fatal(err)
 	}

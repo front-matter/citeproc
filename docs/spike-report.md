@@ -134,9 +134,9 @@ under a millisecond.
   gets identical output.
 - **Global state.** There are process-wide caches of parsed styles and
   locales, keyed by file content (embedded locales by name). They hold
-  immutable values and are safe for concurrent use. The exported variables
-  `Styles` and `Locales` can be reassigned by callers; before v1 they
-  should become functions.
+  immutable values and are safe for concurrent use. ~~The exported variables
+  `Styles` and `Locales` can be reassigned by callers~~: in v0.2 they are
+  functions, `Styles()` and `Locales()`.
 
 ## API changes found by the goldmark proof-of-concept
 

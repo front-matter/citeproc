@@ -11,13 +11,18 @@ var embeddedStyles embed.FS
 //go:embed locales/*.xml
 var embeddedLocales embed.FS
 
-// Styles holds the bundled CSL styles, one file per style named
-// "<name>.csl" (for example "apa.csl") at the root of the file system.
-var Styles fs.FS = mustSub(embeddedStyles, "styles")
+var (
+	styles  = mustSub(embeddedStyles, "styles")
+	locales = mustSub(embeddedLocales, "locales")
+)
 
-// Locales holds the bundled CSL locale files, named "locales-<tag>.xml"
+// Styles returns the bundled CSL styles, one file per style named
+// "<name>.csl" (for example "apa.csl") at the root of the file system.
+func Styles() fs.FS { return styles }
+
+// Locales returns the bundled CSL locale files, named "locales-<tag>.xml"
 // (for example "locales-en-US.xml") at the root of the file system.
-var Locales fs.FS = mustSub(embeddedLocales, "locales")
+func Locales() fs.FS { return locales }
 
 // mustSub panics if dir is missing, which can only happen if the go:embed
 // patterns above and the directory names disagree.

@@ -13,7 +13,7 @@ import (
 
 func TestLoadStyle(t *testing.T) {
 	for _, name := range []string{"apa", "modern-language-association", "vancouver"} {
-		s, err := LoadStyle(Styles, name)
+		s, err := LoadStyle(Styles(), name)
 		if err != nil {
 			t.Fatalf("LoadStyle(%q): %v", name, err)
 		}
@@ -21,14 +21,14 @@ func TestLoadStyle(t *testing.T) {
 			t.Errorf("%s: title %q, id %q, %d warnings", name, s.Title(), s.ID(), len(s.Warnings()))
 		}
 	}
-	s, err := LoadStyle(Styles, "apa.csl")
+	s, err := LoadStyle(Styles(), "apa.csl")
 	if err != nil || s.Title() != "American Psychological Association 7th edition" {
 		t.Errorf("LoadStyle(apa.csl) = %v, %v", s, err)
 	}
 }
 
 func TestLoadStyleUnknown(t *testing.T) {
-	_, err := LoadStyle(Styles, "nonexistent")
+	_, err := LoadStyle(Styles(), "nonexistent")
 	if !errors.Is(err, ErrUnknownStyle) || !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("err = %v, want ErrUnknownStyle wrapping fs.ErrNotExist", err)
 	}
@@ -47,11 +47,11 @@ func TestLoadStyleParseError(t *testing.T) {
 // The cache is keyed by content: the same bytes in a different (and
 // non-comparable) file system give the same *Style, concurrently.
 func TestLoadStyleCache(t *testing.T) {
-	data, err := fs.ReadFile(Styles, "apa.csl")
+	data, err := fs.ReadFile(Styles(), "apa.csl")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := LoadStyle(Styles, "apa")
+	want, err := LoadStyle(Styles(), "apa")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,11 +73,11 @@ func TestLoadStyleCache(t *testing.T) {
 }
 
 func TestLocaleLoader(t *testing.T) {
-	style, err := LoadStyle(Styles, "apa")
+	style, err := LoadStyle(Styles(), "apa")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := locale.New(style.ast, "en-US", localeLoader(Locales))
+	c, err := locale.New(style.ast, "en-US", localeLoader(Locales()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestLocaleLoader(t *testing.T) {
 }
 
 func BenchmarkLoadStyle(b *testing.B) {
-	data, err := fs.ReadFile(Styles, "apa.csl")
+	data, err := fs.ReadFile(Styles(), "apa.csl")
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func BenchmarkLoadStyle(b *testing.B) {
 	b.Run("apa/cached", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			if _, err := LoadStyle(Styles, "apa"); err != nil {
+			if _, err := LoadStyle(Styles(), "apa"); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -114,7 +114,7 @@ func BenchmarkLoadStyle(b *testing.B) {
 }
 
 func BenchmarkLoadLocale(b *testing.B) {
-	data, err := fs.ReadFile(Locales, "locales-en-US.xml")
+	data, err := fs.ReadFile(Locales(), "locales-en-US.xml")
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func BenchmarkLoadLocale(b *testing.B) {
 			}
 		}
 	})
-	load := localeLoader(Locales)
+	load := localeLoader(Locales())
 	b.Run("en-US/cached", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {

@@ -11,8 +11,8 @@ func TestEmbeddedFiles(t *testing.T) {
 		fsys  fs.FS
 		files []string
 	}{
-		{"Styles", Styles, []string{"apa.csl", "modern-language-association.csl", "vancouver.csl"}},
-		{"Locales", Locales, []string{"locales-en-US.xml", "locales-de-DE.xml", "locales-es-ES.xml"}},
+		{"Styles", Styles(), []string{"apa.csl", "modern-language-association.csl", "vancouver.csl"}},
+		{"Locales", Locales(), []string{"locales-en-US.xml", "locales-de-DE.xml", "locales-es-ES.xml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -21,7 +21,7 @@ Apple M1 Pro, Go 1.24.13, darwin/arm64. Median of 3 runs of
 | Term lookup through the chain | | 28 ns | 0 | 0 |
 
 **Result:** a cold parse of APA takes 1.9 ms, well under the 5 ms target, so
-the CBOR step hayagriva uses isn't needed. A first `LoadStyle(Styles, "apa")`
+the CBOR step hayagriva uses isn't needed. A first `LoadStyle(Styles(), "apa")`
 plus the en-US locale costs about 2.5 ms once per process; after that,
 styles and locales come from the content-keyed cache.
 

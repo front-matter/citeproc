@@ -44,7 +44,7 @@ func TestParseLocator(t *testing.T) {
 }
 
 func TestParseLocatorGerman(t *testing.T) {
-	st, err := citeproc.LoadStyle(citeproc.Styles, "apa")
+	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
 	if err != nil {
 		t.Fatal(err)
 	}
