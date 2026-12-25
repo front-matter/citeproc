@@ -1,0 +1,242 @@
+package citeproc
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"strings"
+
+	"github.com/front-matter/citeproc/internal/locale"
+	"github.com/front-matter/citeproc/internal/render"
+)
+
+// Format is an output format.
+type Format int
+
+// The output formats. HTML matches citeproc-js's HTML output; Text has no
+// formatting.
+const (
+	HTML Format = iota
+	Text
+)
+
+// ErrDependentStyle is returned by NewProcessor for a dependent style,
+// which only names its parent: load the parent style instead.
+var ErrDependentStyle = errors.New("citeproc: dependent style")
+
+// Options configure a Processor.
+type Options struct {
+	// Locale is the output locale, e.g. "en-US". Empty means the style's
+	// default-locale, else "en-US".
+	Locale string
+	// Locales holds the locale files ("locales-<tag>.xml"); nil means the
+	// embedded Locales.
+	Locales fs.FS
+}
+
+// CitationItem is one item cited in a citation.
+type CitationItem struct {
+	// Key is the item's citation key (or id, see Items.Lookup).
+	Key string
+	// Locator and Label point into the item: Locator "12", Label "page".
+	// Label is a CSL locator term; empty means "page".
+	Locator, Label string
+	// Prefix and Suffix are text around the cite ("see ", ", emphasis
+	// added").
+	Prefix, Suffix string
+	// SuppressAuthor leaves out the author (narrative citations,
+	// "Doe (2000)" written as "Doe" plus a cite); AuthorOnly renders only
+	// the author. A citation whose cites are all AuthorOnly has no layout
+	// prefix or suffix ("Doe", not "(Doe)"), as in Pandoc.
+	SuppressAuthor, AuthorOnly bool
+}
+
+// Citation is one citation: one or more cited items.
+type Citation struct {
+	Items []CitationItem
+	// NoteNumber is the footnote holding the citation, for note styles;
+	// 0 for in-text citations.
+	NoteNumber int
+}
+
+// Processor renders the citations and the bibliography of one document.
+// Register citations in document order with Cite; results are computed
+// when first read, because disambiguation and numbering depend on all
+// citations. A Processor is not safe for concurrent use; use one per
+// document.
+type Processor struct {
+	style  *Style
+	items  *Items
+	eng    *render.Engine
+	inputs []render.CitationInput
+	nocite []*Item
+	all    bool
+	result *render.Result
+}
+
+// NewProcessor returns a processor for a style and a set of items. Only
+// the items cited (or added with Nocite) appear in the bibliography.
+func NewProcessor(style *Style, items *Items, opts Options) (*Processor, error) {
+	if style.ast.Citation == nil {
+		return nil, fmt.Errorf("%w: load its parent %q", ErrDependentStyle, style.ast.IndependentParent())
+	}
+	fsys := opts.Locales
+	if fsys == nil {
+		fsys = Locales
+	}
+	chain, err := locale.New(style.ast, opts.Locale, localeLoader(fsys))
+	if err != nil {
+		return nil, fmt.Errorf("citeproc: %w", err)
+	}
+	return &Processor{style: style, items: items, eng: &render.Engine{Style: style.ast, Locale: chain}}, nil
+}
+
+// RenderedCitation is the result of a citation registered with Cite.
+type RenderedCitation struct {
+	p     *Processor
+	index int
+}
+
+// Cite registers a citation. Its output is available from the returned
+// value once all citations are registered.
+func (p *Processor) Cite(c Citation) (*RenderedCitation, error) {
+	in := render.CitationInput{NoteNumber: c.NoteNumber}
+	for _, ci := range c.Items {
+		it, err := p.items.Lookup(ci.Key)
+		if err != nil {
+			return nil, err
+		}
+		in.Cites = append(in.Cites, render.Cite{
+			Item: it, Locator: ci.Locator, Label: ci.Label,
+			Prefix: ci.Prefix, Suffix: ci.Suffix,
+			SuppressAuthor: ci.SuppressAuthor, AuthorOnly: ci.AuthorOnly,
+		})
+	}
+	p.inputs = append(p.inputs, in)
+	p.result = nil
+	return &RenderedCitation{p: p, index: len(p.inputs) - 1}, nil
+}
+
+// Nocite adds items to the bibliography without citing them. The key "*"
+// adds all items.
+func (p *Processor) Nocite(keys ...string) error {
+	for _, k := range keys {
+		if k == "*" {
+			p.all = true
+			continue
+		}
+		it, err := p.items.Lookup(k)
+		if err != nil {
+			return err
+		}
+		p.nocite = append(p.nocite, it)
+	}
+	p.result = nil
+	return nil
+}
+
+func (p *Processor) finish() *render.Result {
+	if p.result == nil {
+		var nocite []render.Item
+		for _, it := range p.nocite {
+			nocite = append(nocite, it)
+		}
+		if p.all {
+			for it := range p.items.All() {
+				nocite = append(nocite, it)
+			}
+		}
+		p.result = p.eng.Process(p.inputs, nocite)
+	}
+	return p.result
+}
+
+// Format returns the citation in format f.
+func (c *RenderedCitation) Format(f Format) string {
+	return formatNode(c.p.finish().Citations[c.index], f)
+}
+
+func formatNode(n *render.Node, f Format) string {
+	if f == Text {
+		return render.Plain(n)
+	}
+	return render.HTML(n)
+}
+
+// Bibliography is a rendered bibliography.
+type Bibliography struct {
+	Meta    BibliographyMeta
+	Entries []Entry
+}
+
+// BibliographyMeta holds the style's layout settings for the
+// bibliography, for the caller's CSS.
+type BibliographyMeta struct {
+	HangingIndent bool
+	// SecondFieldAlign is "flush", "margin" or "" (none).
+	SecondFieldAlign string
+	LineSpacing      int
+	EntrySpacing     int
+}
+
+// Entry is one bibliography entry.
+type Entry struct {
+	// ID is the item's id; Key its citation key (its id if it has none).
+	ID, Key     string
+	first, rest *render.Node
+}
+
+// Bibliography returns the bibliography: the cited items, then those added
+// with Nocite, sorted as the style says. It is empty if the style has no
+// bibliography.
+func (p *Processor) Bibliography() *Bibliography {
+	res := p.finish()
+	b := &Bibliography{}
+	if bib := p.style.ast.Bibliography; bib != nil {
+		b.Meta = BibliographyMeta{
+			HangingIndent:    bib.HangingIndent,
+			SecondFieldAlign: string(bib.SecondFieldAlign),
+			LineSpacing:      bib.LineSpacing,
+			EntrySpacing:     bib.EntrySpacing,
+		}
+	}
+	for _, e := range res.Bibliography {
+		it := e.Item.(*Item)
+		b.Entries = append(b.Entries, Entry{ID: it.ID(), Key: it.Key(), first: e.First, rest: e.Rest})
+	}
+	return b
+}
+
+// Format returns the entry in format f. In HTML, an entry with a first
+// field (second-field-align) is split into citeproc-js's
+// csl-left-margin and csl-right-inline divs.
+func (e Entry) Format(f Format) string {
+	if e.first == nil {
+		return formatNode(e.rest, f)
+	}
+	if f == Text {
+		return strings.TrimSpace(render.Plain(e.first) + " " + render.Plain(e.rest))
+	}
+	return `<div class="csl-left-margin">` + render.HTML(e.first) + `</div><div class="csl-right-inline">` + render.HTML(e.rest) + `</div>`
+}
+
+// Format returns the whole bibliography in format f: in HTML, citeproc-js's
+// csl-bib-body and csl-entry divs; in Text, one entry per line.
+func (b *Bibliography) Format(f Format) string {
+	var s strings.Builder
+	if f == Text {
+		for i, e := range b.Entries {
+			if i > 0 {
+				s.WriteByte('\n')
+			}
+			s.WriteString(e.Format(Text))
+		}
+		return s.String()
+	}
+	s.WriteString(`<div class="csl-bib-body">`)
+	for _, e := range b.Entries {
+		s.WriteString(`<div class="csl-entry">` + e.Format(HTML) + `</div>`)
+	}
+	s.WriteString(`</div>`)
+	return s.String()
+}

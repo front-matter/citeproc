@@ -5,7 +5,13 @@
 // the Rust crate hayagriva (https://github.com/typst/hayagriva); see
 // docs/port-map.md for how hayagriva modules map to packages in this module.
 //
-// The package is under construction: today it exposes the embedded styles
-// and locales, parses styles with LoadStyle and ParseStyle, and decodes
-// CSL-JSON items with ParseItems.
+// Load a style with LoadStyle (or ParseStyle) and items with ParseItems,
+// then create one Processor per document. Register the document's
+// citations in order with Processor.Cite; their output, and the
+// Bibliography, are computed when first read, because disambiguation,
+// year-suffixes and numbering depend on every citation. The bibliography
+// lists the cited items, plus those added with Processor.Nocite ("*" adds
+// all). Output is citeproc-js-compatible HTML or plain text.
+//
+// Sorting uses locale-aware collation from golang.org/x/text/collate.
 package citeproc
