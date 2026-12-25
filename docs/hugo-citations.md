@@ -162,7 +162,8 @@ compared with Pandoc's on the same pages, and benchmarks.
 
 1. **citeproc renders APA** (spike days 3–6 in `plan.md`), with lookup by
    `citation-key`, then `id`.
-2. **`citeproc zotero export`** in the CLI (not the library): fetches
+2. ~~**`citeproc zotero export`**~~ (done after v0.2.0, except `--cited`)
+   in the CLI (not the library): fetches
    `…/items/top?format=csljson` from the Zotero local API, defter or
    zotero.org, follows `Link` pages, unwraps `{"items"}`, and writes the array
    to `assets/bibliography.json`. Options: `--url` (default the local API),

@@ -240,7 +240,8 @@ stable enough for the goldmark extension, and the docs are complete.
 | **Total** | **8–10 days** |
 
 After v0.2, following [hugo-citations.md](hugo-citations.md) §5:
-1. `citeproc zotero export` in the CLI: 1–2 days.
+1. ~~`citeproc zotero export` in the CLI: 1–2 days.~~ Done after v0.2.0,
+   without the optional `--cited`.
 2. The goldmark extension in its own module, tested against Pandoc's
    output: 4–6 days.
 3. A custom Hugo build on one real site, then the proposal to Hugo.

@@ -5,6 +5,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/). Before v1.0.0, minor
 versions may change the API.
 
+## [Unreleased]
+
+### Added
+
+- `citeproc zotero export` writes a Zotero library or collection as one
+  CSL-JSON array. It reads from the Zotero app's local API, zotero.org or
+  any server with the Zotero Web API v3, follows the pages, accepts a
+  collection key or name, and warns about items without a citation key.
+
 ## [0.2.0] - 2026-12-25
 
 The first working release. Versions 0.1.x were placeholders without a
@@ -56,4 +65,5 @@ processor.
 - Requires Go 1.27, the version Hugo requires.
 - Homebrew installs citeproc as a cask instead of a formula.
 
+[Unreleased]: https://github.com/front-matter/citeproc/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/front-matter/citeproc/compare/v0.1.8...v0.2.0

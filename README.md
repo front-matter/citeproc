@@ -44,6 +44,18 @@ citeproc render --style my-style.csl --locale de-DE --output json refs.json
 
 `--style` takes an embedded style (`apa`, `modern-language-association`, `vancouver`) or a path to a `.csl` file. See `citeproc render --help`.
 
+### Zotero
+
+`citeproc zotero export` writes a Zotero library or collection as one CSL-JSON file, ready for `citeproc render`:
+
+```bash
+citeproc zotero export -o refs.json                         # the Zotero app's whole library
+citeproc zotero export --collection "My site" -o refs.json  # one collection, by name or key
+citeproc zotero export --url https://api.zotero.org/groups/12345 --key-file ~/.zotero-key -o refs.json
+```
+
+By default it reads from the Zotero app, whose local API must be turned on in Zotero → Settings → Advanced: "Allow other applications on this computer to communicate with Zotero". `--url` reads from zotero.org or any other server with the Zotero Web API v3; the API key comes from `--key-file` or `$ZOTERO_API_KEY`. Items are written in the order they were added to Zotero, so a committed file changes little between exports. Items without a Citation Key can only be cited by their `id`, an item URI; the command warns about them.
+
 ## Installation
 
 Citeproc is a single Go binary, available for download from the [releases page](https://github.com/front-matter/citeproc/releases). Download the binary for your platform (Linux, Mac, Windows; X86 or ARM architecture), and place it in your PATH.
