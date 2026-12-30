@@ -73,6 +73,12 @@ func (s *Style) Title() string { return s.ast.Info.Title }
 // ID returns the style's identifier URI from its metadata.
 func (s *Style) ID() string { return s.ast.Info.ID }
 
+// IsNote reports whether the style is a note style (class="note"), whose
+// citations go in footnotes, as opposed to an in-text style. Give each
+// citation of a note style the number of its footnote in
+// Citation.NoteNumber.
+func (s *Style) IsNote() bool { return s.ast.Class == csl.ClassNote }
+
 // Warnings returns non-fatal problems found while parsing: unknown
 // elements, attributes, terms or variables, which were ignored.
 func (s *Style) Warnings() []*ParseError { return s.ast.Warnings }

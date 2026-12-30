@@ -5,6 +5,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/). Before v1.0.0, minor
 versions may change the API.
 
+## [Unreleased]
+
+### Added
+
+- `Style.IsNote` reports whether a style is a note style, whose citations
+  go in footnotes numbered with `Citation.NoteNumber`.
+- The embedded styles include `chicago-notes-bibliography` (Chicago Manual
+  of Style 18th edition, notes and bibliography), a note style.
+
 ## [0.2.2] - 2026-12-30
 
 ### Changed
@@ -72,6 +81,7 @@ processor.
 - Requires Go 1.27, the version Hugo requires.
 - Homebrew installs citeproc as a cask instead of a formula.
 
+[Unreleased]: https://github.com/front-matter/citeproc/compare/v0.2.2...HEAD
 [0.2.2]: https://github.com/front-matter/citeproc/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/front-matter/citeproc/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/front-matter/citeproc/compare/v0.1.8...v0.2.0

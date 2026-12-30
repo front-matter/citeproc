@@ -14,7 +14,7 @@ import (
 var update = flag.Bool("update", false, "rewrite golden files")
 
 var (
-	bundledStyles  = []string{"apa", "modern-language-association", "vancouver"}
+	bundledStyles  = []string{"apa", "chicago-notes-bibliography", "modern-language-association", "vancouver"}
 	bundledLocales = []string{"en-US", "de-DE", "es-ES"}
 )
 

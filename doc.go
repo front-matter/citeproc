@@ -32,8 +32,8 @@
 //
 // # Styles and locales
 //
-// Styles returns the embedded styles (apa, modern-language-association,
-// vancouver) and Locales the embedded locales (en-US, de-DE, es-ES). Pass
-// other locale files in Options.Locales. Sorting uses locale-aware
-// collation from golang.org/x/text/collate.
+// Styles returns the embedded styles (apa, chicago-notes-bibliography,
+// modern-language-association, vancouver) and Locales the embedded locales
+// (en-US, de-DE, es-ES). Pass other locale files in Options.Locales.
+// Sorting uses locale-aware collation from golang.org/x/text/collate.
 package citeproc

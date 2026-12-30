@@ -42,7 +42,7 @@ citeproc render --cite "doe2020, 12" --cite "doe2020, chap. 3; roe1999" --format
 citeproc render --style my-style.csl --locale de-DE --output json refs.json
 ```
 
-`--style` takes an embedded style (`apa`, `modern-language-association`, `vancouver`) or a path to a `.csl` file. See `citeproc render --help`.
+`--style` takes an embedded style (`apa`, `chicago-notes-bibliography`, `modern-language-association`, `vancouver`) or a path to a `.csl` file. See `citeproc render --help`.
 
 ### Zotero
 

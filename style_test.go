@@ -12,7 +12,7 @@ import (
 )
 
 func TestLoadStyle(t *testing.T) {
-	for _, name := range []string{"apa", "modern-language-association", "vancouver"} {
+	for _, name := range []string{"apa", "chicago-notes-bibliography", "modern-language-association", "vancouver"} {
 		s, err := LoadStyle(Styles(), name)
 		if err != nil {
 			t.Fatalf("LoadStyle(%q): %v", name, err)
@@ -24,6 +24,21 @@ func TestLoadStyle(t *testing.T) {
 	s, err := LoadStyle(Styles(), "apa.csl")
 	if err != nil || s.Title() != "American Psychological Association 7th edition" {
 		t.Errorf("LoadStyle(apa.csl) = %v, %v", s, err)
+	}
+}
+
+func TestStyleIsNote(t *testing.T) {
+	for name, want := range map[string]bool{
+		"apa": false, "chicago-notes-bibliography": true,
+		"modern-language-association": false, "vancouver": false,
+	} {
+		s, err := LoadStyle(Styles(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.IsNote(); got != want {
+			t.Errorf("%s: IsNote() = %v, want %v", name, got, want)
+		}
 	}
 }
 

@@ -48,6 +48,11 @@ func cite(items ...citeproc.CitationItem) citeproc.Citation {
 	return citeproc.Citation{Items: items}
 }
 
+// note is a citation in footnote n, for note styles.
+func note(n int, items ...citeproc.CitationItem) citeproc.Citation {
+	return citeproc.Citation{Items: items, NoteNumber: n}
+}
+
 func TestProcessorCitations(t *testing.T) {
 	tests := []struct {
 		style     string
@@ -76,6 +81,18 @@ func TestProcessorCitations(t *testing.T) {
 			cite(citeproc.CitationItem{Key: "smith2001", Locator: "5"}),
 			cite(citeproc.CitationItem{Key: "doe2000a"}, citeproc.CitationItem{Key: "doe2000b"}),
 		}, []string{"(Doe, First Book)", "(Smith et al. 5)", "(Doe, First Book; Doe, Second Book)"}},
+		// A note style: the full form first, then the short form.
+		{"chicago-notes-bibliography", []citeproc.Citation{
+			note(1, citeproc.CitationItem{Key: "doe2000a", Locator: "33"}),
+			note(2, citeproc.CitationItem{Key: "smith2001"}),
+			note(3, citeproc.CitationItem{Key: "doe2000a", Locator: "40"}),
+			note(3, citeproc.CitationItem{Key: "doe2000b"}),
+		}, []string{
+			"Jane Doe, First Book (Acme, 2000), 33.",
+			"Ann Smith et al., “An Article,” Journal 3 (2001): 1–10.",
+			"Doe, First Book, 40.",
+			"Jane Doe, Second Book (Acme, 2000).",
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.style, func(t *testing.T) {
