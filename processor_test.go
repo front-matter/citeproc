@@ -865,3 +865,70 @@ func TestProcessorSubstituteAndLiteralDate(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+// A date range whose ends differ in precision keeps every part of both.
+// APA renders the year apart from the month and day; "text" and "day-first"
+// render the date in one piece. The expectations are Pandoc's, except for
+// the space it drops when only the start has a month or day ("March2017").
+func TestProcessorUnevenDateRange(t *testing.T) {
+	const style = `<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="en-US">
+		<citation><layout><text variable="title"/></layout></citation>
+		<bibliography><layout>%s</layout></bibliography></style>`
+	apa, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := citeproc.ParseStyle([]byte(fmt.Sprintf(style, `<date variable="issued" form="text"/>`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dayFirst, err := citeproc.ParseStyle([]byte(fmt.Sprintf(style, `<date variable="issued"><date-part name="day" suffix=" "/>`+
+		`<date-part name="month" form="short" suffix=" "/><date-part name="year"/></date>`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct{ dates, apa, text, dayFirst string }{
+		{"[2017],[2018,2]", "2017–2018, February", "2017–February 2018", "2017–Feb. 2018"},
+		{"[2017],[2018,2,3]", "2017–2018, February 3", "2017–February 3, 2018", "2017–3 Feb. 2018"},
+		{"[2017,5],[2018]", "2017–2018, May", "May 2017–2018", "May 2017–2018"},
+		{"[2017,5,6],[2018]", "2017–2018, May 6", "May 6, 2017–2018", "6 May 2017–2018"},
+		{"[2017,5],[2018,2,3]", "2017–2018, May–February 3", "May 2017–February 3, 2018", "May 2017–3 Feb. 2018"},
+		{"[2017,5,6],[2018,2]", "2017–2018, May 6–February", "May 6, 2017–February 2018", "6 May 2017–Feb. 2018"},
+		{"[2017],[2017,3]", "2017, March", "March 2017", "Mar. 2017"},
+		{"[2017,3],[2017]", "2017, March", "March 2017", "Mar. 2017"},
+		{"[2017,3],[2017,3,9]", "2017, March 9", "March 9, 2017", "9 Mar. 2017"},
+		{"[2017,3,1],[2017,3]", "2017, March 1", "March 1, 2017", "1 Mar. 2017"},
+		{"[2017,3],[2017,5,2]", "2017, March–May 2", "March–May 2, 2017", "Mar.–2 May 2017"},
+		{"[2017,3,2],[2018,3,2]", "2017–2018, March 2", "March 2, 2017–March 2, 2018", "2 Mar. 2017–2 Mar. 2018"},
+		{"[2017,3,2],[2017,3,2]", "2017, March 2", "March 2, 2017", "2 Mar. 2017"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.dates, func(t *testing.T) {
+			items, err := citeproc.ParseItems(strings.NewReader(
+				`[{"id": "a", "type": "article-newspaper", "title": "T", "issued": {"date-parts": [` + tt.dates + `]}}]`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range []struct {
+				name  string
+				style *citeproc.Style
+				want  string
+			}{
+				{"apa", apa, "T. (" + tt.apa + ")."},
+				{"text", text, tt.text},
+				{"day-first", dayFirst, tt.dayFirst},
+			} {
+				p, err := citeproc.NewProcessor(s.style, items, citeproc.Options{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := p.Nocite("*"); err != nil {
+					t.Fatal(err)
+				}
+				if got := p.Bibliography().Format(citeproc.Text); got != s.want {
+					t.Errorf("%s: got %q, want %q", s.name, got, s.want)
+				}
+			}
+		})
+	}
+}

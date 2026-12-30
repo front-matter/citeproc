@@ -46,6 +46,10 @@ versions may change the API.
   label of its edition or volume: "T (2nd)" is now "T (2nd ed.)".
 - A literal date ("in press") was written twice in styles that render the
   year and the month separately, such as APA.
+- A date range whose ends differ in precision lost the parts only its end
+  has, or kept a dangling dash: 2017 to February 2018 is now "2017–February
+  2018", not "2017–2018", and in APA "2017–2018, February". A month and day
+  that both years share is written once there: "2017–2018, March 2".
 - `ParseLocator` reads a label inside braces, "{p. x}", as Pandoc does.
 - Collapsing citation numbers into a range ("1–3") dropped the prefix and
   suffix of the cites in it. A cite with either is now left out of ranges.

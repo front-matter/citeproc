@@ -101,7 +101,8 @@ func (c *ctx) dateParts(d *csl.Date) ([]*csl.DatePart, string) {
 
 // renderDate renders a date or date range with the given parts. A range
 // collapses the parts the two dates share: "May 3–5, 2020", "May 3–June
-// 5, 2020", "May 3, 2020–June 5, 2021".
+// 5, 2020", "May 3, 2020–June 5, 2021". The dates may differ in
+// precision: "2017–February 2018".
 func (c *ctx) renderDate(d value.Date, parts []*csl.DatePart, delim string) *Node {
 	start := c.datePartsFor(d.Start, d.Season, parts)
 	if !d.Range {
@@ -129,7 +130,7 @@ func (c *ctx) renderDate(d value.Date, parts []*csl.DatePart, delim string) *Nod
 	}
 	first, last := -1, -1
 	for i, p := range parts {
-		if inRange(p) && start[i] != nil {
+		if inRange(p) && (start[i] != nil || end[i] != nil) {
 			if first < 0 {
 				first = i
 			}
@@ -139,17 +140,28 @@ func (c *ctx) renderDate(d value.Date, parts []*csl.DatePart, delim string) *Nod
 	if first < 0 {
 		return join(start, delim)
 	}
-	if diff == csl.PartDay && d.Start.Day == d.End.Day {
-		return join(start, delim)
-	}
 	var out []*Node
 	out = append(out, start[:first]...)
 	from := join(start[first:last+1], delim)
 	to := join(end[first:last+1], delim)
-	stripOuterAffixes(from, to)
-	out = append(out, seq(from, leaf(rangeDelim(parts, diff)), to))
+	switch {
+	case from.empty():
+		out = append(out, to)
+	case to.empty(), Plain(from) == Plain(to) && !hasYear(parts[first:last+1]):
+		// The dates may still differ in a year rendered elsewhere:
+		// "2017–2018, March 2".
+		out = append(out, from)
+	default:
+		stripOuterAffixes(from, to)
+		out = append(out, seq(from, leaf(rangeDelim(parts, diff)), to))
+	}
 	out = append(out, start[last+1:]...)
 	return join(out, delim)
+}
+
+// hasYear reports whether parts include the year.
+func hasYear(parts []*csl.DatePart) bool {
+	return slices.ContainsFunc(parts, func(p *csl.DatePart) bool { return p.Name == csl.PartYear })
 }
 
 // stripOuterAffixes drops the suffix of the range start and the prefix of
