@@ -149,7 +149,12 @@ func (c *ctx) substitute(n *csl.Names) *Node {
 	saved := c.inherit
 	c.inherit = n
 	c.subst++
-	defer func() { c.inherit = saved; c.subst-- }()
+	defer func() {
+		c.inherit = saved
+		if c.subst--; c.subst == 0 {
+			c.substUsed = nil
+		}
+	}()
 	for _, el := range n.Substitute.Children {
 		tried, found := c.tried, c.found
 		out := c.element(el)

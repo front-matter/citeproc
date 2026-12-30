@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/front-matter/citeproc/internal/csl"
 	"github.com/front-matter/citeproc/internal/value"
@@ -21,7 +22,11 @@ func (c *ctx) dateEl(d *csl.Date) *Node {
 	var content *Node
 	switch {
 	case date.Literal != "" && date.Start.IsZero():
-		content = c.richText(date.Literal)
+		// In place of the year, as in citeproc-js: a style that renders
+		// the month and day on their own must not repeat it.
+		if slices.ContainsFunc(parts, func(p *csl.DatePart) bool { return p.Name == csl.PartYear }) {
+			content = c.richText(date.Literal)
+		}
 	default:
 		content = c.renderDate(date, parts, delim)
 	}

@@ -1,6 +1,7 @@
 package render
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -332,7 +333,8 @@ type ctx struct {
 	macroDepth   int
 	// subst is non-zero while a cs:substitute renders: every variable
 	// rendered then is suppressed for the rest of the entry.
-	subst int
+	subst     int
+	substUsed []string // the variables rendered in it so far
 
 	// sorting renders a sort key: names family first, dates and numbers
 	// as fixed-width keys. sortKey holds the key's names overrides.
@@ -493,11 +495,22 @@ func (c *ctx) has(name string) bool {
 }
 
 // used records that a variable rendered; inside cs:substitute it is then
-// suppressed.
+// suppressed, but for its label (see labelled).
 func (c *ctx) used(name string) {
 	if c.subst > 0 {
 		c.suppress(name)
+		c.substUsed = append(c.substUsed, name)
 	}
+}
+
+// labelled returns the value of the variable that a cs:label is for. In
+// the cs:substitute that rendered the variable it still has one, so that
+// the label follows its number: "2nd ed.".
+func (c *ctx) labelled(name string) string {
+	if c.suppressed[name] && slices.Contains(c.substUsed, name) {
+		return c.item.Var(name)
+	}
+	return c.variable(name)
 }
 
 func (c *ctx) suppress(name string) {

@@ -625,7 +625,7 @@ func (c *ctx) labelTerm(variable string) string {
 }
 
 func (c *ctx) label(l *csl.Label) *Node {
-	s := c.variable(l.Variable)
+	s := c.labelled(l.Variable)
 	if s == "" {
 		return nil
 	}

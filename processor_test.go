@@ -839,3 +839,29 @@ func TestProcessorPandocCites(t *testing.T) {
 		}
 	}
 }
+
+// Problems found comparing APA entries with Pandoc's: a title that stands
+// in for the author keeps its edition's label, and a literal date is
+// written once although APA renders the year and the month and day apart.
+func TestProcessorSubstituteAndLiteralDate(t *testing.T) {
+	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := citeproc.ParseItems(strings.NewReader(`[
+		{"id": "a", "type": "book", "title": "T", "edition": 2, "issued": {"date-parts": [[2001]]}},
+		{"id": "b", "type": "article-newspaper", "title": "U", "issued": {"literal": "in press"}}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := citeproc.NewProcessor(st, items, citeproc.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Nocite("*"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.Bibliography().Format(citeproc.Text), "T (2nd ed.). (2001).\nU. (in press)."; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
