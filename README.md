@@ -1,6 +1,5 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Go Reference](https://pkg.go.dev/badge/github.com/front-matter/citeproc.svg)](https://pkg.go.dev/github.com/front-matter/citeproc)
-[![Go Report Card](https://goreportcard.com/badge/github.com/front-matter/citeproc)](https://goreportcard.com/report/github.com/front-matter/citeproc)
 
 # citeproc
 
