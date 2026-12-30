@@ -611,6 +611,15 @@ func TestProcessorCiteLink(t *testing.T) {
 	if got := narrative.Format(citeproc.HTML); got != "Zed (1999)" {
 		t.Errorf("unlinked = %q", got)
 	}
+	// A narrative citation links its year part, not the author, as in
+	// Pandoc.
+	linked, err := p.Cite(citeproc.Citation{Items: []citeproc.CitationItem{{Key: "smith2001", Locator: "3"}}, Narrative: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := linked.Format(citeproc.HTML), `Smith et al. (<a href="#ref-smith2001" role="doc-biblioref">2001, p. 3</a>)`; got != want {
+		t.Errorf("narrative:\n%s\nwant:\n%s", got, want)
+	}
 }
 
 // A cite linked to its entry that holds a URL: the URL is text, since a

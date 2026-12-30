@@ -18,6 +18,11 @@ versions may change the API.
   switched off inside another, as CSL's flip-flop does, closes and reopens
   the outer one. `citeproc render --format markdown` writes it.
 
+### Changed
+
+- With `Options.CiteLink`, the author of a narrative citation is no longer
+  linked; only the rest of it is, as in Pandoc: "Doe (<a>2000</a>)".
+
 ### Fixed
 
 - With `Options.CiteLink` and `Options.LinkURLs`, a cite holding a URL, as

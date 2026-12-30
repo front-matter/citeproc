@@ -667,7 +667,12 @@ func (e *Engine) renderCite(c *Cite) renderedCite {
 		// citeproc-js's placeholder for a cite that renders nothing.
 		out = leaf("[CSL STYLE ERROR: reference with no printed form.]")
 	}
-	out = x.citeAffixes(c, e.linked(c, out))
+	if !c.AuthorOnly {
+		// As in Pandoc, the author of a narrative citation is not
+		// linked: "Doe (<a>2000</a>)".
+		out = e.linked(c, out)
+	}
+	out = x.citeAffixes(c, out)
 	return renderedCite{cite: c, node: out, names: Plain(x.firstNames)}
 }
 
