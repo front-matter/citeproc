@@ -22,6 +22,8 @@ versions may change the API.
   `<span class="nocase">` and `<span class="nodecoration">`; formats nest
   without flip-flop, as in Pandoc; quoted text in a `<span>`; `&amp;`,
   `&lt;` and `&gt;`. `citeproc render --format pandoc-html` writes it.
+- `MergeItems` joins sets of items. The last set that has a key wins, as in
+  Pandoc.
 - `Options.PandocCites` follows Pandoc's citeproc in three places where it
   differs from citeproc-js. A cite with a prefix or suffix keeps its place,
   and only the cites between such cites are sorted; a narrative citation in

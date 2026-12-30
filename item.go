@@ -162,6 +162,34 @@ func (s *Items) add(it *Item, index, line int) {
 	}
 }
 
+// MergeItems joins sets of items, such as those of several files. Of items
+// with the same key, the one in the last set that has it is used, as in
+// Pandoc, without a warning. The result has the warnings of all sets; the
+// sets are not changed. A nil set is empty.
+func MergeItems(sets ...*Items) *Items {
+	last := map[string]*Item{}
+	for _, set := range sets {
+		if set != nil {
+			for k, it := range set.byKey {
+				last[k] = it
+			}
+		}
+	}
+	m := &Items{byKey: make(map[string]*Item, len(last)), byID: make(map[string]*Item, len(last))}
+	for _, set := range sets {
+		if set == nil {
+			continue
+		}
+		m.warnings = append(m.warnings, set.warnings...)
+		for _, it := range set.list {
+			if last[it.Key()] == it {
+				m.add(it, 0, 0)
+			}
+		}
+	}
+	return m
+}
+
 // Len returns the number of items.
 func (s *Items) Len() int { return len(s.list) }
 
