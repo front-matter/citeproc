@@ -59,7 +59,13 @@ type Cite struct {
 	// State is the item's disambiguation state, shared by all its cites;
 	// nil for none.
 	State *ItemState
+	// run orders the cite's part of the citation: cites are sorted within
+	// a run only (see assignRuns).
+	run int
 }
+
+// affixed reports whether the cite has a prefix or suffix.
+func (c *Cite) affixed() bool { return c.Prefix != "" || c.Suffix != "" }
 
 // ItemState is an item's disambiguation state.
 type ItemState struct {
@@ -99,6 +105,10 @@ type Engine struct {
 	// CiteLink, if set, returns the href each cite links to in HTML
 	// ("" for no link).
 	CiteLink func(Item) string
+	// PandocCites follows Pandoc's citeproc where it differs from
+	// citeproc-js in sorting cites and in narrative citations (see
+	// citeproc.Options).
+	PandocCites bool
 	// LinkURLs makes URL, DOI, PMID and PMCID values links in HTML output.
 	LinkURLs bool
 	// Trace makes Process fill in Result.Trace (test-suite runner only).

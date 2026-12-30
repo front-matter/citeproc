@@ -272,6 +272,9 @@ func (s *sorter) sortCites(cites []*Cite) {
 		vals[c] = s.values(c)
 	}
 	sort.SliceStable(cites, func(i, j int) bool {
+		if cites[i].run != cites[j].run {
+			return cites[i].run < cites[j].run
+		}
 		return s.compare(vals[cites[i]], vals[cites[j]]) < 0
 	})
 }

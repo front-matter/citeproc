@@ -770,3 +770,67 @@ func TestProcessorPandocHTML(t *testing.T) {
 		t.Errorf("second-field-align: %s", got)
 	}
 }
+
+// With PandocCites and MarkMissing, citations are Pandoc 3.15's: the
+// expected text is its output for the same items and styles.
+func TestProcessorPandocCites(t *testing.T) {
+	items, err := citeproc.ParseItems(strings.NewReader(`[{"id":"a","type":"book","title":"TA","author":[{"family":"Aa","given":"A"}],"issued":{"date-parts":[[2001]]}},
+{"id":"b","type":"book","title":"TB","author":[{"family":"Bb","given":"B"}],"issued":{"date-parts":[[2002]]}},
+{"id":"c","type":"book","title":"TC","author":[{"family":"Cc","given":"C"}],"issued":{"date-parts":[[2003]]}},
+{"id":"d","type":"book","title":"TD","author":[{"family":"Dd","given":"D"}],"issued":{"date-parts":[[2004]]}},
+{"id":"n","type":"book","title":"No author","issued":{"date-parts":[[2005]]}}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type item = citeproc.CitationItem
+	narrative := func(i item) citeproc.Citation {
+		return citeproc.Citation{Items: []item{i}, Narrative: true}
+	}
+	see := func(key string) item { return item{Key: key, Prefix: "see "} }
+	tests := []struct {
+		style string
+		c     citeproc.Citation
+		want  string
+	}{
+		{"apa", cite(see("d"), item{Key: "a"}), "(see Dd, 2004; Aa, 2001)"},
+		{"apa", cite(item{Key: "d"}, item{Key: "c"}, see("b"), item{Key: "a"}), "(Cc, 2003; Dd, 2004; see Bb, 2002; Aa, 2001)"},
+		{"apa", cite(item{Key: "d"}, see("c"), item{Key: "b"}, item{Key: "a"}), "(Dd, 2004; see Cc, 2003; Aa, 2001; Bb, 2002)"},
+		{"apa", cite(item{Key: "d"}, item{Key: "a", Suffix: ", suf"}), "(Dd, 2004; Aa, 2001, suf)"},
+		{"apa", cite(item{Key: "d", Locator: "3"}, item{Key: "a"}), "(Aa, 2001; Dd, 2004, p. 3)"},
+		{"apa", cite(item{Key: "c"}, item{Key: "nope"}, see("b"), item{Key: "a"}), "(Cc, 2003; nope?; see Bb, 2002; Aa, 2001)"},
+		{"apa", cite(see("nope"), item{Key: "a"}), "(see nope?; Aa, 2001)"},
+		{"apa", narrative(item{Key: "n"}), "No Author (2005)"},
+		{"vancouver", narrative(item{Key: "d"}), "(4)"},
+		{"vancouver", cite(item{Key: "a"}, item{Key: "b"}, item{Key: "c"}), "(1–3)"},
+		{"vancouver", cite(item{Key: "a"}, see("b"), item{Key: "c"}), "(1,see 2,3)"},
+		{"vancouver", cite(item{Key: "a"}, item{Key: "nope"}, item{Key: "b"}, item{Key: "c"}), "(1–3,nope?)"},
+	}
+	for _, tt := range tests {
+		st, err := citeproc.LoadStyle(citeproc.Styles(), tt.style)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := citeproc.NewProcessor(st, items, citeproc.Options{MarkMissing: true, PandocCites: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Number the items a to d.
+		for _, k := range []string{"a", "b", "c", "d"} {
+			if _, err := p.Cite(cite(item{Key: k})); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c, err := p.Cite(tt.c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Twice: formatting must not change the inputs.
+		_ = c.Format(citeproc.Text)
+		if err := p.Nocite("a"); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Format(citeproc.Text); got != tt.want {
+			t.Errorf("%s %v: got %q, want %q", tt.style, tt.c.Items, got, tt.want)
+		}
+	}
+}

@@ -22,6 +22,10 @@ versions may change the API.
   `<span class="nocase">` and `<span class="nodecoration">`; formats nest
   without flip-flop, as in Pandoc; quoted text in a `<span>`; `&amp;`,
   `&lt;` and `&gt;`. `citeproc render --format pandoc-html` writes it.
+- `Options.PandocCites` follows Pandoc's citeproc in two places where it
+  differs from citeproc-js. A cite with a prefix or suffix keeps its place,
+  and only the cites between such cites are sorted; and a narrative citation
+  in a style without names in its citations is "(1)", not "Doe (1)".
 - `Options.MarkMissing` renders a cite whose key is unknown in its
   citation, as Pandoc does: the key in bold with a question mark, between
   the cite's prefix and suffix, "(Doe, 2020; <b>nope?</b>)". It comes last
@@ -34,6 +38,8 @@ versions may change the API.
 
 ### Fixed
 
+- Collapsing citation numbers into a range ("1–3") dropped the prefix and
+  suffix of the cites in it. A cite with either is now left out of ranges.
 - With `Options.CiteLink` and `Options.LinkURLs`, a cite holding a URL, as
   a note style's full note does, was written as a link inside a link. The
   URL is now text, as in Pandoc.

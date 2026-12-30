@@ -58,6 +58,13 @@ type Options struct {
 	// default an unknown cite is left out. Either way it is listed in
 	// RenderedCitation.Missing.
 	MarkMissing bool
+	// PandocCites follows Pandoc's citeproc in two places where it differs
+	// from citeproc-js. A cite with a prefix or suffix keeps its place in
+	// the citation, and only the cites between such cites are sorted
+	// ("(see Roe, 1999; Doe, 2020)"). And a narrative citation in a style
+	// whose citations have no names, such as a numeric one, has no author:
+	// "(1)", not "Doe (1)".
+	PandocCites bool
 }
 
 // CitationItem is one item cited in a citation.
@@ -144,7 +151,7 @@ func NewProcessor(style *Style, items *Items, opts Options) (*Processor, error) 
 	if err != nil {
 		return nil, fmt.Errorf("citeproc: %w", err)
 	}
-	eng := &render.Engine{Style: style.ast, Locale: chain, LinkURLs: opts.LinkURLs}
+	eng := &render.Engine{Style: style.ast, Locale: chain, LinkURLs: opts.LinkURLs, PandocCites: opts.PandocCites}
 	if link := opts.CiteLink; link != nil {
 		eng.CiteLink = func(it render.Item) string { return link(it.(*Item).Key()) }
 	}

@@ -27,9 +27,11 @@ type CitationInput struct {
 // prefix and suffix; a locator is dropped, as in Pandoc.
 type MissingCite struct {
 	Key, Prefix, Suffix string
-	// Index is the number of known cites before it in the citation. In a
-	// style that sorts its citations, missing cites come last.
+	// Index is the number of known cites before it in the citation. A
+	// style that sorts its citations sorts unknown cites last.
 	Index int
+
+	run int // as Cite.run
 }
 
 // BibItem is a rendered bibliography entry.
@@ -49,8 +51,9 @@ type Result struct {
 	Trace *Trace
 }
 
-// Narrative is a narrative citation in two parts: the first cite's author,
-// and the citation without it (nil if empty).
+// Narrative is a narrative citation in two parts: the first cite's author
+// (nil if left out, see Engine.PandocCites), and the citation without it
+// (nil if empty).
 type Narrative struct {
 	Author, Rest *Node
 }
@@ -91,6 +94,7 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 	}
 	cs := e.newSorter(e.Style.Citation.Sort, false)
 	sorted := make([][]*Cite, len(citations))
+	missing := make([][]MissingCite, len(citations))
 	narrative := make([]*Cite, len(citations))
 	for i, ci := range citations {
 		for _, in := range ci.Cites {
@@ -101,6 +105,7 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 		if ci.Narrative && len(sorted[i]) > 0 {
 			narrative[i] = sorted[i][0] // stays first, whatever the sort
 		}
+		missing[i] = e.assignRuns(sorted[i], ci.Missing)
 		cs.sortCites(sorted[i])
 	}
 	var order []Item
@@ -172,12 +177,12 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 	res := &Result{Trace: trace}
 	for _, cites := range cits {
 		if n := narrative[len(res.Citations)]; n != nil {
-			out, parts := e.renderNarrative(n, cites, citations[len(res.Citations)].Missing)
+			out, parts := e.renderNarrative(n, cites, missing[len(res.Citations)])
 			res.Citations = append(res.Citations, out)
 			res.Narratives = append(res.Narratives, parts)
 			continue
 		}
-		res.Citations = append(res.Citations, e.renderCitation(cites, citations[len(res.Citations)].Missing))
+		res.Citations = append(res.Citations, e.renderCitation(cites, missing[len(res.Citations)]))
 		res.Narratives = append(res.Narratives, nil)
 	}
 	if e.Style.Bibliography != nil {
@@ -754,44 +759,31 @@ func (e *Engine) renderCitation(cites []*Cite, missing []MissingCite) *Node {
 	if len(cites) == 0 && len(missing) == 0 {
 		return nil // every key was unknown
 	}
-	cit := e.Style.Citation
-	lay := cit.Layout
-	sorted := cit.Sort != nil && len(cit.Sort.Keys) > 0
-	var body *Node
-	switch {
-	case len(cites) == 0:
-	case cit.Collapse == csl.CollapseCitationNumber:
-		body = e.collapseNumbers(cites)
-	case cit.Collapse != "" || cit.CiteGroupDelimiter != nil:
-		body = e.collapseNames(cites)
-	default:
-		var parts []*Node
-		for i, c := range cites {
-			if i > 0 {
-				parts = append(parts, leaf(spliceDelimiter(cites[i-1], c, lay.Delimiter)))
-			}
-			if !sorted {
-				// Unknown cites keep their place in an unsorted
-				// citation, as in Pandoc.
-				for len(missing) > 0 && missing[0].Index <= i {
-					parts = append(parts, e.renderMissing(missing[0]), leaf(lay.Delimiter))
-					missing = missing[1:]
-				}
-			}
-			parts = append(parts, e.renderCite(c).node)
+	lay := e.Style.Citation.Layout
+	// Unknown cites follow the known ones of their run.
+	var parts []*Node
+	add := func(n *Node) {
+		if len(parts) > 0 {
+			parts = append(parts, leaf(lay.Delimiter))
 		}
-		body = seq(parts...)
+		parts = append(parts, n)
 	}
-	if len(missing) > 0 {
-		parts := []*Node{body}
-		for _, m := range missing {
-			if body != nil || len(parts) > 1 {
-				parts = append(parts, leaf(lay.Delimiter))
-			}
-			parts = append(parts, e.renderMissing(m))
+	known := cites
+	for _, m := range missing {
+		n := 0
+		for n < len(known) && known[n].run <= m.run {
+			n++
 		}
-		body = seq(parts...)
+		if n > 0 {
+			add(e.renderCites(known[:n]))
+			known = known[n:]
+		}
+		add(e.renderMissing(m))
 	}
+	if len(known) > 0 {
+		add(e.renderCites(known))
+	}
+	body := seq(parts...)
 	affixes := lay.Affixes
 	if authorOnly(cites) && len(missing) == 0 {
 		// An author-only citation is the author in running text ("Doe
@@ -810,6 +802,55 @@ func (e *Engine) renderCitation(cites []*Cite, missing []MissingCite) *Node {
 		out = &Node{Children: []*Node{out}, Fmt: f}
 	}
 	tidy(out, e.Locale.PunctuationInQuote())
+	return out
+}
+
+// renderCites renders neighbouring cites with the delimiters between them,
+// collapsed as the style asks.
+func (e *Engine) renderCites(cites []*Cite) *Node {
+	cit := e.Style.Citation
+	switch {
+	case cit.Collapse == csl.CollapseCitationNumber:
+		return e.collapseNumbers(cites)
+	case cit.Collapse != "" || cit.CiteGroupDelimiter != nil:
+		return e.collapseNames(cites)
+	}
+	var parts []*Node
+	for i, c := range cites {
+		if i > 0 {
+			parts = append(parts, leaf(spliceDelimiter(cites[i-1], c, cit.Layout.Delimiter)))
+		}
+		parts = append(parts, e.renderCite(c).node)
+	}
+	return seq(parts...)
+}
+
+// assignRuns numbers the runs of a citation that are sorted on their own,
+// and returns its unknown cites with theirs. A citation is one run, so
+// that unknown cites come last, unless the style doesn't sort (each cite
+// keeps its place) or the engine has PandocCites: then a cite with a
+// prefix or suffix keeps its place, and the cites between are sorted.
+func (e *Engine) assignRuns(cites []*Cite, missing []MissingCite) []MissingCite {
+	sort := e.Style.Citation.Sort
+	sorted := sort != nil && len(sort.Keys) > 0
+	run := 0
+	next := func(affixed bool) int {
+		if sorted && (!e.PandocCites || !affixed) {
+			return run
+		}
+		run += 2 // the run after this cite's is another one
+		return run - 1
+	}
+	out := append([]MissingCite(nil), missing...)
+	m := 0
+	for i := 0; i <= len(cites); i++ {
+		for ; m < len(out) && (out[m].Index <= i || i == len(cites)); m++ {
+			out[m].run = next(out[m].Prefix != "" || out[m].Suffix != "")
+		}
+		if i < len(cites) {
+			cites[i].run = next(cites[i].affixed())
+		}
+	}
 	return out
 }
 
@@ -907,17 +948,24 @@ func (e *Engine) renderNarrative(first *Cite, cites []*Cite, missing []MissingCi
 			others = append(others, c)
 		}
 	}
-	a := e.renderCitation([]*Cite{&author}, nil)
-	for i := range missing {
-		missing[i].Index++ // after the cite with the author suppressed
-	}
 	r := e.renderCitation(others, missing)
+	if e.PandocCites && !e.hasNames(&author) {
+		return r, &Narrative{Rest: r} // a numeric style: "(1)"
+	}
+	a := e.renderCitation([]*Cite{&author}, nil)
 	if r.empty() || Plain(r) == "" {
 		return a, &Narrative{Author: a}
 	}
 	out := seq(a, leaf(" "), r)
 	tidy(out, e.Locale.PunctuationInQuote())
 	return out, &Narrative{Author: a, Rest: r}
+}
+
+// hasNames reports whether the citation layout renders names for c.
+func (e *Engine) hasNames(c *Cite) bool {
+	x := e.newCtx(c.Item, c, false)
+	x.elements(e.Style.Citation.Layout.Children, "")
+	return !x.firstNames.empty()
 }
 
 // authorOnly reports whether every cite is author-only.
@@ -1041,7 +1089,8 @@ func (e *Engine) collapseNumbers(cites []*Cite) *Node {
 	for i := 0; i < len(cites); {
 		j := i
 		for j+1 < len(cites) && cites[j+1].CitationNumber == cites[j].CitationNumber+1 &&
-			cites[j].Locator == "" && cites[j+1].Locator == "" && cites[j].CitationNumber > 0 {
+			cites[j].Locator == "" && cites[j+1].Locator == "" && cites[j].CitationNumber > 0 &&
+			!cites[j].affixed() && !cites[j+1].affixed() { // a range would drop them
 			j++
 		}
 		if i > 0 {
