@@ -5,6 +5,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/). Before v1.0.0, minor
 versions may change the API.
 
+## [Unreleased]
+
+### Added
+
+- `citeproc.Markdown`, an output format: Pandoc Markdown as Pandoc's
+  citeproc writes it. `*italic*`, `**bold**`, `^superscript^`,
+  `~subscript~`, `[small caps]{.smallcaps}` and `[underlined]{.underline}`;
+  links as `[text](url)` or `<url>`; second-field-align entries as
+  `[1. ]{.csl-left-margin}[…]{.csl-right-inline}`; and the bibliography as
+  fenced divs. Text is escaped so that it reads back as text. A format
+  switched off inside another, as CSL's flip-flop does, closes and reopens
+  the outer one. `citeproc render --format markdown` writes it.
+
+### Fixed
+
+- With `Options.CiteLink` and `Options.LinkURLs`, a cite holding a URL, as
+  a note style's full note does, was written as a link inside a link. The
+  URL is now text, as in Pandoc.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
@@ -84,6 +103,7 @@ processor.
 - Requires Go 1.27, the version Hugo requires.
 - Homebrew installs citeproc as a cask instead of a formula.
 
+[Unreleased]: https://github.com/front-matter/citeproc/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/front-matter/citeproc/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/front-matter/citeproc/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/front-matter/citeproc/compare/v0.2.0...v0.2.1

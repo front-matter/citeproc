@@ -114,6 +114,32 @@ func TestProcessorCitations(t *testing.T) {
 	}
 }
 
+func TestProcessorMarkdown(t *testing.T) {
+	p := newProcessor(t, "vancouver")
+	c, err := p.Cite(cite(citeproc.CitationItem{Key: "smith2001", Prefix: "<i>see</i> "}, citeproc.CitationItem{Key: "doe2000a"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Format(citeproc.Markdown); got != "(*see* 1,2)" {
+		t.Errorf("citation = %q", got)
+	}
+	// Vancouver aligns the numbers: Pandoc's spans for the two parts.
+	want := ":::: {.csl-bib-body}\n" +
+		"::: {.csl-entry}\n[1. ]{.csl-left-margin}[Smith A, Jones B, Brown C. An article. Journal. 2001;3:1–10.]{.csl-right-inline}\n:::\n\n" +
+		"::: {.csl-entry}\n[2. ]{.csl-left-margin}[Doe J. First book. Acme; 2000.]{.csl-right-inline}\n:::\n::::"
+	if got := p.Bibliography().Format(citeproc.Markdown); got != want {
+		t.Errorf("bibliography\n%s\nwant\n%s", got, want)
+	}
+	// APA: italics, and an entry that is one part.
+	p = newProcessor(t, "apa")
+	if _, err := p.Cite(cite(citeproc.CitationItem{Key: "doe2000a"})); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Bibliography().Entries[0].Format(citeproc.Markdown); got != "Doe, J. (2000). *First book*. Acme." {
+		t.Errorf("entry = %q", got)
+	}
+}
+
 func TestProcessorBibliography(t *testing.T) {
 	p := newProcessor(t, "apa")
 	for _, key := range []string{"smith2001", "doe2000b", "doe2000a"} {

@@ -16,10 +16,14 @@ import (
 type Format int
 
 // The output formats. HTML matches citeproc-js's HTML output; Text has no
-// formatting.
+// formatting. Markdown is Pandoc Markdown, as Pandoc's citeproc writes it:
+// *italic*, **bold**, ^superscript^, ~subscript~, [small
+// caps]{.smallcaps}, and links as [text](url) or <url>, with text escaped
+// so that it reads back as text.
 const (
 	HTML Format = iota
 	Text
+	Markdown
 )
 
 // ErrDependentStyle is returned by NewProcessor for a dependent style,
@@ -252,8 +256,11 @@ func (c *RenderedCitation) NarrativeParts(f Format) (author, rest string) {
 }
 
 func formatNode(n *render.Node, f Format) string {
-	if f == Text {
+	switch f {
+	case Text:
 		return render.Plain(n)
+	case Markdown:
+		return render.Markdown(n)
 	}
 	return render.HTML(n)
 }
@@ -304,19 +311,31 @@ func (p *Processor) Bibliography() *Bibliography {
 
 // Format returns the entry in format f. In HTML, an entry with a first
 // field (second-field-align) is split into citeproc-js's
-// csl-left-margin and csl-right-inline divs.
+// csl-left-margin and csl-right-inline divs, and in Markdown into
+// [first]{.csl-left-margin}[rest]{.csl-right-inline} spans, as Pandoc
+// writes them.
 func (e Entry) Format(f Format) string {
 	if e.first == nil {
 		return formatNode(e.rest, f)
 	}
-	if f == Text {
+	switch f {
+	case Text:
 		return strings.TrimSpace(render.Plain(e.first) + " " + render.Plain(e.rest))
+	case Markdown:
+		// The space that Text puts between the parts, inside the first
+		// one, as Pandoc writes it: "[1. ]{.csl-left-margin}".
+		first := render.MarkdownInline(e.first)
+		if !strings.HasSuffix(first, " ") {
+			first += " "
+		}
+		return "[" + first + "]{.csl-left-margin}[" + render.MarkdownInline(e.rest) + "]{.csl-right-inline}"
 	}
 	return `<div class="csl-left-margin">` + render.HTML(e.first) + `</div><div class="csl-right-inline">` + render.HTML(e.rest) + `</div>`
 }
 
 // Format returns the whole bibliography in format f: in HTML, citeproc-js's
-// csl-bib-body and csl-entry divs; in Text, one entry per line.
+// csl-bib-body and csl-entry divs; in Text, one entry per line; in
+// Markdown, Pandoc's fenced divs with the same classes.
 func (b *Bibliography) Format(f Format) string {
 	var s strings.Builder
 	if f == Text {
@@ -326,6 +345,18 @@ func (b *Bibliography) Format(f Format) string {
 			}
 			s.WriteString(e.Format(Text))
 		}
+		return s.String()
+	}
+	if f == Markdown {
+		// Fenced divs, as Pandoc writes the bibliography.
+		s.WriteString(":::: {.csl-bib-body}\n")
+		for i, e := range b.Entries {
+			if i > 0 {
+				s.WriteByte('\n')
+			}
+			s.WriteString("::: {.csl-entry}\n" + e.Format(Markdown) + "\n:::\n")
+		}
+		s.WriteString("::::")
 		return s.String()
 	}
 	s.WriteString(`<div class="csl-bib-body">`)
