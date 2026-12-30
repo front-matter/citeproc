@@ -717,3 +717,56 @@ func TestProcessorMarkMissing(t *testing.T) {
 		})
 	}
 }
+
+// PandocHTML writes each format as Pandoc 3.15 does: the expected entry
+// is Pandoc's output for the same item and style.
+func TestProcessorPandocHTML(t *testing.T) {
+	items, err := citeproc.ParseItems(strings.NewReader(`[{"id":"b","type":"book","title":"T <i>It</i> <span class=\"nocase\">nc</span> <span class=\"nodecor\">nd</span> <b>B</b> <sc>sc</sc> x<sup>2</sup> \"q 'in'\" & < >","author":[{"family":"Roe","given":"Rick"}],"issued":{"date-parts":[[1999]]},"publisher":"P"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := citeproc.ParseStyle([]byte(`<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography><layout>
+    <text variable="title" font-style="italic"/><text value=" | "/>
+    <text variable="title" font-weight="bold"/><text value=" | "/>
+    <group font-style="italic"><text value="i "/><text value="normal" font-style="normal"/></group><text value=" | "/>
+    <text value="sc" font-variant="small-caps"/><text value=" | "/>
+    <text value="ul" text-decoration="underline"/><text value=" | "/>
+    <text value="ob" font-style="oblique"/><text value=" | "/>
+    <text value="lt" font-weight="light"/><text value=" | "/>
+    <text value="q" quotes="true"/><text value=" | "/>
+    <text value="base" vertical-align="baseline"/><text value=" | "/>
+    <group display="block"><text value="blk"/></group><group display="indent"><text value="ind"/></group>
+  </layout></bibliography>
+</style>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := citeproc.NewProcessor(st, items, citeproc.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Nocite("*"); err != nil {
+		t.Fatal(err)
+	}
+	want := `<em>T <em>It</em> <span class="nocase">nc</span> <span class="nodecoration">nd</span> <strong>B</strong> <span class="smallcaps">sc</span> x<sup>2</sup> <span>“q <span>‘in’</span>”</span> &amp; &lt; &gt;</em> | <strong>T <em>It</em> <span class="nocase">nc</span> <span class="nodecoration">nd</span> <strong>B</strong> <span class="smallcaps">sc</span> x<sup>2</sup> <span>“q <span>‘in’</span>”</span> &amp; &lt; &gt;</strong> | <em>i normal</em> | <span class="smallcaps">sc</span> | <u>ul</u> | <em>ob</em> | lt | <span>“q”</span> | base | <div class="csl-block">blk</div><div class="csl-indent">ind</div>`
+	if got := p.Bibliography().Entries[0].Format(citeproc.PandocHTML); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+
+	// second-field-align: the margin keeps its space, as in Pandoc.
+	vancouver, err := citeproc.LoadStyle(citeproc.Styles(), "vancouver")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, err = citeproc.NewProcessor(vancouver, items, citeproc.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Nocite("*"); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Bibliography().Entries[0].Format(citeproc.PandocHTML); !strings.HasPrefix(got, `<div class="csl-left-margin">1. </div><div class="csl-right-inline">Roe R. T <em>It</em>`) {
+		t.Errorf("second-field-align: %s", got)
+	}
+}

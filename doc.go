@@ -30,9 +30,10 @@
 // all). Unknown keys don't fail a citation; they are listed in
 // RenderedCitation.Missing.
 //
-// Citations and entries are written in one of three formats: HTML, as
-// citeproc-js writes it; Text, without formatting; or Markdown, Pandoc
-// Markdown as Pandoc's citeproc writes it.
+// Citations and entries are written in one of four formats: HTML, as
+// citeproc-js writes it; Text, without formatting; Markdown, Pandoc
+// Markdown as Pandoc's citeproc writes it; or PandocHTML, HTML as Pandoc
+// writes it.
 //
 // # Styles and locales
 //

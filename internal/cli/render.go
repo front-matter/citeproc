@@ -23,8 +23,8 @@ type RenderOptions struct {
 	Style string
 	// Locale is a BCP 47 tag; empty means the style's default.
 	Locale string
-	// Format is the markup of citations and entries: "html", "text" or
-	// "markdown".
+	// Format is the markup of citations and entries: "html", "text",
+	// "markdown" or "pandoc-html".
 	Format string
 	// JSON writes one JSON object instead of text.
 	JSON bool
@@ -159,8 +159,10 @@ func parseFormat(s string) (citeproc.Format, error) {
 		return citeproc.Text, nil
 	case "markdown":
 		return citeproc.Markdown, nil
+	case "pandoc-html":
+		return citeproc.PandocHTML, nil
 	}
-	return 0, fmt.Errorf("%w: --format must be html, text or markdown, not %q", ErrUsage, s)
+	return 0, fmt.Errorf("%w: --format must be html, text, markdown or pandoc-html, not %q", ErrUsage, s)
 }
 
 // loadStyle loads an embedded style by name, or a .csl file by path.

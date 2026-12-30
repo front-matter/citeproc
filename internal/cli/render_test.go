@@ -42,6 +42,8 @@ func TestRender(t *testing.T) {
 			"(Doe, 2020)\n\n<div class=\"csl-bib-body\"><div class=\"csl-entry\">Doe, J. (2020). <i>A book</i>. Acme.</div></div>\n"},
 		{"markdown", RenderOptions{Style: "apa", Format: "markdown", Cites: []string{"doe2020"}},
 			"(Doe, 2020)\n\n:::: {.csl-bib-body}\n::: {.csl-entry}\nDoe, J. (2020). *A book*. Acme.\n:::\n::::\n"},
+		{"pandoc-html", RenderOptions{Style: "apa", Format: "pandoc-html", Cites: []string{"doe2020"}},
+			"(Doe, 2020)\n\n<div class=\"csl-bib-body\"><div class=\"csl-entry\">Doe, J. (2020). <em>A book</em>. Acme.</div></div>\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

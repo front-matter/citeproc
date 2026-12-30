@@ -19,11 +19,14 @@ type Format int
 // formatting. Markdown is Pandoc Markdown, as Pandoc's citeproc writes it:
 // *italic*, **bold**, ^superscript^, ~subscript~, [small
 // caps]{.smallcaps}, and links as [text](url) or <url>, with text escaped
-// so that it reads back as text.
+// so that it reads back as text. PandocHTML is HTML as Pandoc writes it:
+// <em>, <strong>, <span class="smallcaps">, <u>, no flip-flop, and
+// &amp; for "&".
 const (
 	HTML Format = iota
 	Text
 	Markdown
+	PandocHTML
 )
 
 // ErrDependentStyle is returned by NewProcessor for a dependent style,
@@ -281,6 +284,8 @@ func formatNode(n *render.Node, f Format) string {
 		return render.Plain(n)
 	case Markdown:
 		return render.Markdown(n)
+	case PandocHTML:
+		return render.PandocHTML(n)
 	}
 	return render.HTML(n)
 }
@@ -350,7 +355,11 @@ func (e Entry) Format(f Format) string {
 		}
 		return "[" + first + "]{.csl-left-margin}[" + render.MarkdownInline(e.rest) + "]{.csl-right-inline}"
 	}
-	return `<div class="csl-left-margin">` + render.HTML(e.first) + `</div><div class="csl-right-inline">` + render.HTML(e.rest) + `</div>`
+	first := formatNode(e.first, f)
+	if f == PandocHTML && !strings.HasSuffix(first, " ") {
+		first += " " // as Pandoc writes it: "1. "
+	}
+	return `<div class="csl-left-margin">` + first + `</div><div class="csl-right-inline">` + formatNode(e.rest, f) + `</div>`
 }
 
 // Format returns the whole bibliography in format f: in HTML, citeproc-js's
@@ -381,7 +390,7 @@ func (b *Bibliography) Format(f Format) string {
 	}
 	s.WriteString(`<div class="csl-bib-body">`)
 	for _, e := range b.Entries {
-		s.WriteString(`<div class="csl-entry">` + e.Format(HTML) + `</div>`)
+		s.WriteString(`<div class="csl-entry">` + e.Format(f) + `</div>`)
 	}
 	s.WriteString(`</div>`)
 	return s.String()

@@ -95,7 +95,7 @@ Exit codes: 0 on success, 1 on errors, 2 on invalid arguments.`,
 	f := cmd.Flags()
 	f.StringVar(&opts.Style, "style", "apa", "embedded style name (apa, chicago-notes-bibliography, modern-language-association, vancouver) or path to a .csl file")
 	f.StringVar(&opts.Locale, "locale", "", "locale as a BCP 47 tag (default: the style's default-locale, else en-US)")
-	f.StringVar(&opts.Format, "format", "html", "markup of citations and entries: html, text or markdown")
+	f.StringVar(&opts.Format, "format", "html", "markup of citations and entries: html, text, markdown or pandoc-html")
 	f.String("output", "text", "output: text, or json for one JSON object")
 	f.StringArrayVar(&opts.Cites, "cite", nil, `a citation: "key", "key, p. 12" (label from the locale, default page) or several separated by ";" (repeatable)`)
 	f.BoolVar(&opts.All, "all", false, "list every item in the bibliography, cited or not")

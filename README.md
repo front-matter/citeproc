@@ -29,7 +29,7 @@ fmt.Println(c.Format(citeproc.HTML))                      // (Doe, 2020, p. 12)
 fmt.Println(proc.Bibliography().Format(citeproc.HTML))    // <div class="csl-bib-body">…
 ```
 
-`Format` takes `citeproc.HTML` (citeproc-js's HTML), `citeproc.Text` (no formatting) or `citeproc.Markdown` (Pandoc Markdown, as Pandoc's citeproc writes it: `*italic*`, `^superscript^`, `[small caps]{.smallcaps}`, `[text](url)`, with text escaped).
+`Format` takes `citeproc.HTML` (citeproc-js's HTML), `citeproc.Text` (no formatting), `citeproc.Markdown` (Pandoc Markdown, as Pandoc's citeproc writes it: `*italic*`, `^superscript^`, `[small caps]{.smallcaps}`, `[text](url)`, with text escaped) or `citeproc.PandocHTML` (HTML as Pandoc writes it: `<em>`, `<strong>`, `<span class="smallcaps">`, no flip-flop, `&amp;`).
 
 In-text citations such as "Doe (2020, p. 12)" set `Narrative: true` on the `Citation`. `proc.ParseLocator("pp. 3-5, emphasis added")` splits a Pandoc-style locator into the label, locator and suffix, using the locale's terms. `Options.CiteLink` links each cite in HTML output to its bibliography entry, for example `func(key string) string { return "#ref-" + key }`. `Options.LinkURLs` makes URLs, DOIs, PMIDs and PMCIDs links. Unknown keys don't fail a citation: they are left out and listed in `c.Missing`. Positions ("ibid", "subsequent") are computed from the order of `Cite` calls; a `CitationItem` can override them with `Position` and `NearNote`.
 
@@ -43,7 +43,7 @@ citeproc render --cite "doe2020, 12" --cite "doe2020, chap. 3; roe1999" --format
 citeproc render --style my-style.csl --locale de-DE --output json refs.json
 ```
 
-`--format` is `html` (the default), `text` or `markdown`. `--style` takes an embedded style (`apa`, `chicago-notes-bibliography`, `modern-language-association`, `vancouver`) or a path to a `.csl` file. See `citeproc render --help`.
+`--format` is `html` (the default), `text`, `markdown` or `pandoc-html`. `--style` takes an embedded style (`apa`, `chicago-notes-bibliography`, `modern-language-association`, `vancouver`) or a path to a `.csl` file. See `citeproc render --help`.
 
 ### Zotero
 

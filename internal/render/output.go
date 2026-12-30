@@ -30,6 +30,9 @@ type Node struct {
 	NoDecor bool
 	// NoCase protects the leaf from text-case transforms.
 	NoCase bool
+	// NoCaseSpan marks the node of a <span class="nocase"> in rich text,
+	// which PandocHTML keeps.
+	NoCaseSpan bool
 	// Verbatim protects the leaf from punctuation tidying and text-case
 	// (URLs, DOIs).
 	Verbatim bool

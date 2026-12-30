@@ -231,7 +231,10 @@ func tagNode(n *Node, format value.Format) *Node {
 		f.VerticalAlign = csl.AlignSub
 	}
 	if !f.IsZero() || format&value.NoDecor != 0 {
-		return &Node{Children: []*Node{n}, Fmt: f, Flip: true, NoDecor: format&value.NoDecor != 0}
+		n = &Node{Children: []*Node{n}, Fmt: f, Flip: true, NoDecor: format&value.NoDecor != 0}
+	}
+	if format&value.NoCase != 0 {
+		n = &Node{Children: []*Node{n}, NoCaseSpan: true}
 	}
 	return n
 }

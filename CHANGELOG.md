@@ -17,6 +17,11 @@ versions may change the API.
   fenced divs. Text is escaped so that it reads back as text. A format
   switched off inside another, as CSL's flip-flop does, closes and reopens
   the outer one. `citeproc render --format markdown` writes it.
+- `citeproc.PandocHTML`, an output format: HTML as Pandoc writes
+  citeproc's output. `<em>`, `<strong>`, `<u>`, `<span class="smallcaps">`,
+  `<span class="nocase">` and `<span class="nodecoration">`; formats nest
+  without flip-flop, as in Pandoc; quoted text in a `<span>`; `&amp;`,
+  `&lt;` and `&gt;`. `citeproc render --format pandoc-html` writes it.
 - `Options.MarkMissing` renders a cite whose key is unknown in its
   citation, as Pandoc does: the key in bold with a question mark, between
   the cite's prefix and suffix, "(Doe, 2020; <b>nope?</b>)". It comes last
