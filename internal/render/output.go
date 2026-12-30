@@ -150,6 +150,10 @@ func writePlain(b *strings.Builder, n *Node) {
 // fmtState is the formatting in effect while writing HTML.
 type fmtState struct {
 	italic, bold, smallCaps, underline bool
+	// inLink is set inside a link, where another link would be invalid:
+	// a URL in a cite linked to its entry is written as text, as Pandoc
+	// does.
+	inLink bool
 }
 
 // HTML returns n as HTML in citeproc-js's form: <i>, <b>, <sup>, <sub>, and
@@ -169,7 +173,8 @@ func writeHTML(b *strings.Builder, n *Node, st fmtState) {
 		b.WriteString(`<div class="csl-` + string(n.Display) + `">`)
 		defer b.WriteString("</div>")
 	}
-	if n.Link != "" {
+	if n.Link != "" && !st.inLink {
+		st.inLink = true
 		b.WriteString(`<a href="` + strings.ReplaceAll(escape(n.Link), `"`, "&#34;") + `"`)
 		if n.LinkRole != "" {
 			b.WriteString(` role="` + n.LinkRole + `"`)

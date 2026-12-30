@@ -586,3 +586,35 @@ func TestProcessorCiteLink(t *testing.T) {
 		t.Errorf("unlinked = %q", got)
 	}
 }
+
+// A cite linked to its entry that holds a URL: the URL is text, since a
+// link can't hold a link, as in Pandoc.
+func TestProcessorCiteLinkNoNestedLinks(t *testing.T) {
+	st, err := citeproc.LoadStyle(citeproc.Styles(), "chicago-notes-bibliography")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := citeproc.ParseItems(strings.NewReader(`[{"id": "a", "type": "article-journal", "title": "T",
+		"author": [{"family": "Doe", "given": "Jane"}], "issued": {"date-parts": [[2020]]}, "DOI": "10.1234/x"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := citeproc.NewProcessor(st, items, citeproc.Options{
+		LinkURLs: true, CiteLink: func(key string) string { return "#ref-" + key },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := p.Cite(note(1, citeproc.CitationItem{Key: "a"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `<a href="#ref-a" role="doc-biblioref">Jane Doe, <i>T</i>, 2020, https://doi.org/10.1234/x</a>.`
+	if got := c.Format(citeproc.HTML); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	// The bibliography, without cite links, keeps the URL's link.
+	if got := p.Bibliography().Entries[0].Format(citeproc.HTML); !strings.Contains(got, `<a href="https://doi.org/10.1234/x">`) {
+		t.Errorf("entry: %s", got)
+	}
+}
