@@ -54,7 +54,7 @@ citeproc zotero export --collection "My site" -o refs.json  # one collection, by
 citeproc zotero export --url https://api.zotero.org/groups/12345 --key-file ~/.zotero-key -o refs.json
 ```
 
-By default it reads from the Zotero app, whose local API must be turned on in Zotero → Settings → Advanced: "Allow other applications on this computer to communicate with Zotero". `--url` reads from zotero.org or any other server with the Zotero Web API v3; the API key comes from `--key-file` or `$ZOTERO_API_KEY`. Items are written in the order they were added to Zotero, so a committed file changes little between exports. Items without a Citation Key can only be cited by their `id`, an item URI; the command warns about them.
+By default it reads from the Zotero app, whose local API must be turned on in Zotero → Settings → Advanced: "Allow other applications on this computer to communicate with Zotero". `--url` reads from zotero.org or any other server with the Zotero Web API v3; the API key comes from `--key-file` or `$ZOTERO_API_KEY`. Items are written in the order they were added to Zotero, so a committed file changes little between exports. Items without a Citation Key can only be cited by their `id`, an item URI; the command warns about them. Files, web snapshots and notes without a parent item are left out, because they are not bibliographic items and cannot have a Citation Key.
 
 ## Installation
 

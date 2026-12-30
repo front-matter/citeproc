@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -83,6 +84,91 @@ func (c *Client) Export(ctx context.Context, collection string) ([]jsontext.Valu
 		next = nextLink(header.Values("Link"))
 	}
 	return items, nil
+}
+
+// uriID matches the ids Zotero gives items without a citation key: an item
+// URI (local API, defter) or "<library>/<key>" (zotero.org). The last group
+// is the item key.
+var uriID = regexp.MustCompile(`^(?:https?://zotero\.org/(?:users|groups)/\d+/items/|\d+/)([A-Z0-9]{8})$`)
+
+// HasURIID reports whether id is one that Zotero gives items without a
+// citation key.
+func HasURIID(id string) bool { return uriID.MatchString(id) }
+
+// maxItemKeys is the largest number of keys the Web API accepts in itemKey.
+const maxItemKeys = 50
+
+// DropFiles returns items without those that are not bibliographic: files,
+// web snapshots and notes that have no parent item. Zotero exports them as
+// documents with little more than a title, and they cannot have a citation
+// key. CSL-JSON does not tell them apart, so DropFiles asks the server for
+// the types of the items without a citation key. It keeps the items if the
+// server does not support that request.
+func (c *Client) DropFiles(ctx context.Context, items []jsontext.Value) ([]jsontext.Value, error) {
+	itemKeys := make([]string, len(items)) // "" for items with a citation key
+	var ask []string
+	for i, it := range items {
+		var v struct {
+			ID          jsontext.Value `json:"id"`
+			CitationKey jsontext.Value `json:"citation-key"`
+		}
+		if err := json.Unmarshal(it, &v); err != nil {
+			return nil, fmt.Errorf("zotero: item %d: %w", i, err)
+		}
+		if v.CitationKey != nil || v.ID.Kind() != '"' {
+			continue
+		}
+		var id string
+		if err := json.Unmarshal(v.ID, &id); err != nil {
+			return nil, fmt.Errorf("zotero: item %d: id: %w", i, err)
+		}
+		if m := uriID.FindStringSubmatch(id); m != nil {
+			itemKeys[i] = m[1]
+			ask = append(ask, m[1])
+		}
+	}
+	drop := map[string]bool{}
+	for keys := range slices.Chunk(ask, maxItemKeys) {
+		// Not /items/top: with itemKey, the local API leaves out some items.
+		u, err := c.url("/items", url.Values{
+			"format":  {"json"},
+			"itemKey": {strings.Join(keys, ",")},
+			"limit":   {fmt.Sprint(maxItemKeys)},
+		})
+		if err != nil {
+			return nil, err
+		}
+		body, _, err := c.get(ctx, u)
+		var se *StatusError
+		if errors.As(err, &se) && (se.Code == http.StatusBadRequest || se.Code == http.StatusNotFound || se.Code == http.StatusNotImplemented) {
+			return items, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		var found []struct {
+			Key  string `json:"key"`
+			Data struct {
+				ItemType string `json:"itemType"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(body, &found); err != nil {
+			return nil, fmt.Errorf("zotero: item types: %w", err)
+		}
+		for _, f := range found {
+			switch f.Data.ItemType {
+			case "attachment", "note", "annotation":
+				drop[f.Key] = true
+			}
+		}
+	}
+	kept := make([]jsontext.Value, 0, len(items))
+	for i, it := range items {
+		if !drop[itemKeys[i]] {
+			kept = append(kept, it)
+		}
+	}
+	return kept, nil
 }
 
 // resolveCollection returns the key of the collection with key or name s.

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/front-matter/citeproc/internal/zotero"
 )
 
 // zoteroServer serves body as the library's items, checking the API key
@@ -73,6 +75,27 @@ func TestZoteroExport(t *testing.T) {
 	}
 	if !strings.HasPrefix(rendered.String(), "(Doe, 2020)\n") {
 		t.Errorf("render = %q", rendered.String())
+	}
+}
+
+func TestZoteroExportLeavesOutFiles(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("format") == "json" {
+			fmt.Fprint(w, `[{"key": "ABCD1234", "data": {"itemType": "attachment"}}]`) //nolint:errcheck // test server; the client sees a short body
+			return
+		}
+		fmt.Fprint(w, zoteroItems) //nolint:errcheck // as above
+	}))
+	defer srv.Close()
+	var stdout, stderr bytes.Buffer
+	if err := ZoteroExport(context.Background(), &stdout, &stderr, ZoteroExportOptions{URL: srv.URL + "/users/1"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stdout.String(), "ABCD1234") || !strings.Contains(stdout.String(), "doe2020") {
+		t.Errorf("stdout = %q", stdout.String())
+	}
+	if want := "wrote 1 items to stdout\nleft out 1 files or notes without a parent item\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
 	}
 }
 
@@ -171,7 +194,7 @@ func TestURIID(t *testing.T) {
 		"doe2020":        false,
 		"http://zotero.org/users/13755/items/AJ4PT6IT/": false,
 	} {
-		if got := uriID.MatchString(id); got != want {
+		if got := zotero.HasURIID(id); got != want {
 			t.Errorf("uriID(%q) = %v, want %v", id, got, want)
 		}
 	}

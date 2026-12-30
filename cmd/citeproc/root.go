@@ -113,7 +113,8 @@ func newZoteroCmd() *cobra.Command {
 		Short: "Export a Zotero library or collection as CSL-JSON",
 		Long: `Export fetches the top-level items of a Zotero library, or of one
 collection, as CSL-JSON and writes them as one array, oldest first, so that
-a committed file changes little between exports.
+a committed file changes little between exports. Files, web snapshots and
+notes without a parent item are left out: they cannot have a citation key.
 
 By default it reads from the Zotero app's local API, which must be turned
 on in Zotero → Settings → Advanced: "Allow other applications on this

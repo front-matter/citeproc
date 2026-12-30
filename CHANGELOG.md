@@ -5,6 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/). Before v1.0.0, minor
 versions may change the API.
 
+## [Unreleased]
+
+### Changed
+
+- `citeproc zotero export` leaves out files, web snapshots and notes without
+  a parent item, which cannot have a citation key, and says how many.
+
 ## [0.2.1] - 2026-12-25
 
 ### Added

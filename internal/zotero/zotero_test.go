@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -151,6 +152,74 @@ func TestExport(t *testing.T) {
 			}
 			if len(tt.fake.requests) != tt.wantPages {
 				t.Errorf("%d requests, want %d: %v", len(tt.fake.requests), tt.wantPages, tt.fake.requests)
+			}
+		})
+	}
+}
+
+func TestDropFiles(t *testing.T) {
+	const (
+		cited   = `{"id": "doe2020", "citation-key": "doe2020"}`
+		file    = `{"id": "http://zotero.org/users/1/items/AAAA1111", "type": "document"}`
+		note    = `{"id": "1/BBBB2222", "type": "document"}`
+		webpage = `{"id": "http://zotero.org/groups/1/items/CCCC3333", "type": "webpage"}`
+		numeric = `{"id": 7, "type": "book"}`
+	)
+	types := map[string]string{"AAAA1111": "attachment", "BBBB2222": "note", "CCCC3333": "webpage"}
+	tests := []struct {
+		name         string
+		items        []string
+		status       int
+		want         []string
+		wantRequests int
+		wantErr      bool
+	}{
+		{"files and notes", []string{cited, file, webpage, note, numeric}, 200, []string{cited, webpage, numeric}, 1, false},
+		{"all have keys", []string{cited}, 200, []string{cited}, 0, false},
+		{"none", nil, 200, nil, 0, false},
+		{"not supported", []string{cited, file}, 404, []string{cited, file}, 1, false},
+		{"forbidden", []string{file}, 403, nil, 1, true},
+		{"more than one request", slices.Repeat([]string{file, webpage}, 30), 200, slices.Repeat([]string{webpage}, 30), 2, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requests := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				if tt.status != http.StatusOK {
+					http.Error(w, "error", tt.status)
+					return
+				}
+				keys := strings.Split(r.URL.Query().Get("itemKey"), ",")
+				if r.URL.Path != "/items" || len(keys) > 50 {
+					http.Error(w, "unexpected request "+r.URL.RequestURI(), http.StatusTeapot)
+					return
+				}
+				var out []string
+				for _, k := range keys {
+					out = append(out, fmt.Sprintf(`{"key": %q, "data": {"itemType": %q}}`, k, types[k]))
+				}
+				fmt.Fprint(w, "["+strings.Join(out, ",")+"]") //nolint:errcheck // test server; the client sees a short body
+			}))
+			defer srv.Close()
+			var items []jsontext.Value
+			for _, it := range tt.items {
+				items = append(items, jsontext.Value(it))
+			}
+			c := &Client{HTTP: srv.Client(), Library: srv.URL}
+			kept, err := c.DropFiles(context.Background(), items)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, want error: %v", err, tt.wantErr)
+			}
+			var got []string
+			for _, it := range kept {
+				got = append(got, string(it))
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("kept %v, want %v", got, tt.want)
+			}
+			if requests != tt.wantRequests {
+				t.Errorf("%d requests, want %d", requests, tt.wantRequests)
 			}
 		})
 	}

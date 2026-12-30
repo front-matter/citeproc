@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -34,12 +33,9 @@ type ZoteroExportOptions struct {
 	Timeout time.Duration
 }
 
-// uriID matches the ids Zotero gives items without a citation key: an item
-// URI (local API, defter) or "<library>/<key>" (zotero.org).
-var uriID = regexp.MustCompile(`^(https?://zotero\.org/(users|groups)/\d+/items/|\d+/)[A-Z0-9]{8}$`)
-
 // ZoteroExport fetches the top-level items of a Zotero library or
-// collection as CSL-JSON and writes them as one array. A summary, and
+// collection as CSL-JSON and writes them as one array, without files and
+// notes that have no parent item. A summary, and
 // warnings about the items, go to stderr.
 func ZoteroExport(ctx context.Context, stdout, stderr io.Writer, opts ZoteroExportOptions) error {
 	key, err := apiKey(opts.KeyFile)
@@ -55,7 +51,11 @@ func ZoteroExport(ctx context.Context, stdout, stderr io.Writer, opts ZoteroExpo
 		lib = zotero.LocalURL
 	}
 	c := &zotero.Client{HTTP: &http.Client{Timeout: timeout}, Library: lib, APIKey: key}
-	items, err := c.Export(ctx, opts.Collection)
+	all, err := c.Export(ctx, opts.Collection)
+	if err != nil {
+		return err
+	}
+	items, err := c.DropFiles(ctx, all)
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func ZoteroExport(ctx context.Context, stdout, stderr io.Writer, opts ZoteroExpo
 
 	var noKey []string
 	for it := range parsed.All() {
-		if !it.Has("citation-key") && uriID.MatchString(it.ID()) {
+		if !it.Has("citation-key") && zotero.HasURIID(it.ID()) {
 			noKey = append(noKey, it.ID())
 		}
 	}
@@ -83,6 +83,9 @@ func ZoteroExport(ctx context.Context, stdout, stderr io.Writer, opts ZoteroExpo
 		dest = "stdout"
 	}
 	fmt.Fprintf(stderr, "wrote %d items to %s\n", parsed.Len(), dest) //nolint:errcheck // nothing to do if stderr fails
+	if n := len(all) - len(items); n > 0 {
+		fmt.Fprintf(stderr, "left out %d files or notes without a parent item\n", n) //nolint:errcheck // as above
+	}
 	if n := len(parsed.Warnings()); n > 0 {
 		fmt.Fprintf(stderr, "warning: %d items have problems; citeproc render lists them\n", n) //nolint:errcheck // as above
 	}
