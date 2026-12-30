@@ -653,3 +653,67 @@ func TestProcessorCiteLinkNoNestedLinks(t *testing.T) {
 		t.Errorf("entry: %s", got)
 	}
 }
+
+// With MarkMissing, unknown cites render as Pandoc 3.15 writes them: last
+// in a sorted style, in place in an unsorted one, with their affixes but
+// not their locator.
+func TestProcessorMarkMissing(t *testing.T) {
+	items, err := citeproc.ParseItems(strings.NewReader(processorItems))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unsorted, err := citeproc.ParseStyle([]byte(`<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <citation><layout prefix="(" suffix=")" delimiter="; "><names variable="author"><name form="short"/></names></layout></citation>
+</style>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	apa, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		style *citeproc.Style
+		c     citeproc.Citation
+		html  string
+		text  string
+	}{
+		{"sorted", apa, cite(citeproc.CitationItem{Key: "zed1999"}, citeproc.CitationItem{Key: "nope"}, citeproc.CitationItem{Key: "doe2000a"}),
+			"(Doe, 2000; Zed, 1999; <b>nope?</b>)", "(Doe, 2000; Zed, 1999; nope?)"},
+		{"only unknown", apa, cite(citeproc.CitationItem{Key: "nope"}, citeproc.CitationItem{Key: "zzz"}),
+			"(<b>nope?</b>; <b>zzz?</b>)", "(nope?; zzz?)"},
+		{"affixes, no locator", apa, cite(citeproc.CitationItem{Key: "nope", Prefix: "see ", Locator: "3", Suffix: ", more"}),
+			"(see <b>nope?</b>, more)", "(see nope?, more)"},
+		{"narrative", apa, citeproc.Citation{Items: []citeproc.CitationItem{{Key: "nope", Locator: "4"}}, Narrative: true},
+			"(<b>nope?</b>)", "(nope?)"},
+		{"unsorted", unsorted, cite(citeproc.CitationItem{Key: "zed1999"}, citeproc.CitationItem{Key: "nope"}, citeproc.CitationItem{Key: "doe2000a"}),
+			"(Zed; <b>nope?</b>; Doe)", "(Zed; nope?; Doe)"},
+		{"unsorted, first", unsorted, cite(citeproc.CitationItem{Key: "nope"}, citeproc.CitationItem{Key: "zed1999"}),
+			"(<b>nope?</b>; Zed)", "(nope?; Zed)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := citeproc.NewProcessor(tt.style, items, citeproc.Options{MarkMissing: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := p.Cite(tt.c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := c.Format(citeproc.HTML); got != tt.html {
+				t.Errorf("HTML = %q, want %q", got, tt.html)
+			}
+			if got := c.Format(citeproc.Text); got != tt.text {
+				t.Errorf("Text = %q, want %q", got, tt.text)
+			}
+			if len(c.Missing) == 0 {
+				t.Error("Missing is empty")
+			}
+			if got, want := c.Format(citeproc.Markdown), strings.NewReplacer("<b>", "**", "</b>", "**").Replace(tt.html); got != want {
+				t.Errorf("Markdown = %q, want %q", got, want)
+			}
+		})
+	}
+}

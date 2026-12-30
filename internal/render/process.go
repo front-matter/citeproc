@@ -17,6 +17,19 @@ type CitationInput struct {
 	// Narrative renders the first cite's author in running text, then the
 	// rest of the citation without it: "Doe (2020, p. 33)".
 	Narrative bool
+	// Missing holds cites whose items are unknown, rendered in bold
+	// with a question mark in the citation's place, as Pandoc does.
+	Missing []MissingCite
+}
+
+// MissingCite is a cite whose item is unknown. It renders as its key in
+// bold with a question mark ("(see <b>doe?</b>, more)") between its
+// prefix and suffix; a locator is dropped, as in Pandoc.
+type MissingCite struct {
+	Key, Prefix, Suffix string
+	// Index is the number of known cites before it in the citation. In a
+	// style that sorts its citations, missing cites come last.
+	Index int
 }
 
 // BibItem is a rendered bibliography entry.
@@ -159,12 +172,12 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 	res := &Result{Trace: trace}
 	for _, cites := range cits {
 		if n := narrative[len(res.Citations)]; n != nil {
-			out, parts := e.renderNarrative(n, cites)
+			out, parts := e.renderNarrative(n, cites, citations[len(res.Citations)].Missing)
 			res.Citations = append(res.Citations, out)
 			res.Narratives = append(res.Narratives, parts)
 			continue
 		}
-		res.Citations = append(res.Citations, e.renderCitation(cites))
+		res.Citations = append(res.Citations, e.renderCitation(cites, citations[len(res.Citations)].Missing))
 		res.Narratives = append(res.Narratives, nil)
 	}
 	if e.Style.Bibliography != nil {
@@ -737,14 +750,16 @@ func sentencePrefix(p string) bool {
 
 // renderCitation renders a citation's cites, grouping and collapsing them
 // as the style asks, inside the layout's affixes and formatting.
-func (e *Engine) renderCitation(cites []*Cite) *Node {
-	if len(cites) == 0 {
+func (e *Engine) renderCitation(cites []*Cite, missing []MissingCite) *Node {
+	if len(cites) == 0 && len(missing) == 0 {
 		return nil // every key was unknown
 	}
 	cit := e.Style.Citation
 	lay := cit.Layout
+	sorted := cit.Sort != nil && len(cit.Sort.Keys) > 0
 	var body *Node
 	switch {
+	case len(cites) == 0:
 	case cit.Collapse == csl.CollapseCitationNumber:
 		body = e.collapseNumbers(cites)
 	case cit.Collapse != "" || cit.CiteGroupDelimiter != nil:
@@ -755,17 +770,35 @@ func (e *Engine) renderCitation(cites []*Cite) *Node {
 			if i > 0 {
 				parts = append(parts, leaf(spliceDelimiter(cites[i-1], c, lay.Delimiter)))
 			}
+			if !sorted {
+				// Unknown cites keep their place in an unsorted
+				// citation, as in Pandoc.
+				for len(missing) > 0 && missing[0].Index <= i {
+					parts = append(parts, e.renderMissing(missing[0]), leaf(lay.Delimiter))
+					missing = missing[1:]
+				}
+			}
 			parts = append(parts, e.renderCite(c).node)
 		}
 		body = seq(parts...)
 	}
+	if len(missing) > 0 {
+		parts := []*Node{body}
+		for _, m := range missing {
+			if body != nil || len(parts) > 1 {
+				parts = append(parts, leaf(lay.Delimiter))
+			}
+			parts = append(parts, e.renderMissing(m))
+		}
+		body = seq(parts...)
+	}
 	affixes := lay.Affixes
-	if authorOnly(cites) {
+	if authorOnly(cites) && len(missing) == 0 {
 		// An author-only citation is the author in running text ("Doe
 		// (2000)"), so without the layout's parentheses, as in Pandoc.
 		affixes = csl.Affixes{}
 	}
-	if e.Style.Class == csl.ClassNote && cites[0].Prefix == "" {
+	if e.Style.Class == csl.ClassNote && len(cites) > 0 && cites[0].Prefix == "" {
 		// A note starts a sentence: citeproc-js capitalizes a term
 		// that opens the citation ("Ibid.").
 		capitalizeLeadingTerm(body, c0(e).english)
@@ -778,6 +811,13 @@ func (e *Engine) renderCitation(cites []*Cite) *Node {
 	}
 	tidy(out, e.Locale.PunctuationInQuote())
 	return out
+}
+
+// renderMissing renders an unknown cite: its key in bold with a question
+// mark, between its prefix and suffix.
+func (e *Engine) renderMissing(m MissingCite) *Node {
+	key := &Node{Children: []*Node{leaf(m.Key + "?")}, Fmt: csl.Formatting{FontWeight: csl.WeightBold}}
+	return c0(e).citeAffixes(&Cite{Prefix: m.Prefix, Suffix: m.Suffix}, key)
 }
 
 // collapseNames groups cites with the same author (keeping the order of
@@ -855,7 +895,7 @@ func (e *Engine) collapseNames(cites []*Cite) *Node {
 // renderNarrative renders a narrative citation: the author of first, a
 // space, and the citation of cites with first's author suppressed. It
 // also returns the two parts.
-func (e *Engine) renderNarrative(first *Cite, cites []*Cite) (*Node, *Narrative) {
+func (e *Engine) renderNarrative(first *Cite, cites []*Cite, missing []MissingCite) (*Node, *Narrative) {
 	author := *first
 	author.AuthorOnly, author.SuppressAuthor = true, false
 	author.Locator, author.Label, author.Prefix, author.Suffix = "", "", "", ""
@@ -867,8 +907,11 @@ func (e *Engine) renderNarrative(first *Cite, cites []*Cite) (*Node, *Narrative)
 			others = append(others, c)
 		}
 	}
-	a := e.renderCitation([]*Cite{&author})
-	r := e.renderCitation(others)
+	a := e.renderCitation([]*Cite{&author}, nil)
+	for i := range missing {
+		missing[i].Index++ // after the cite with the author suppressed
+	}
+	r := e.renderCitation(others, missing)
 	if r.empty() || Plain(r) == "" {
 		return a, &Narrative{Author: a}
 	}

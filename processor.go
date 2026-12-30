@@ -48,6 +48,13 @@ type Options struct {
 	// prefix links with the prefix. citeproc-js, and so the default,
 	// renders them as text.
 	LinkURLs bool
+	// MarkMissing renders a cite whose key is unknown in the citation, as
+	// Pandoc does: its key in bold with a question mark, between its
+	// prefix and suffix ("(Doe, 2020; <b>nope?</b>)"). It comes last in a
+	// style that sorts its citations, and keeps its place otherwise. By
+	// default an unknown cite is left out. Either way it is listed in
+	// RenderedCitation.Missing.
+	MarkMissing bool
 }
 
 // CitationItem is one item cited in a citation.
@@ -113,6 +120,8 @@ type Processor struct {
 	nocite []*Item
 	all    bool
 	result *render.Result
+	// markMissing is Options.MarkMissing.
+	markMissing bool
 
 	labelsOnce sync.Once
 	labels     []labelForm // locator term forms, for ParseLocator
@@ -136,14 +145,14 @@ func NewProcessor(style *Style, items *Items, opts Options) (*Processor, error) 
 	if link := opts.CiteLink; link != nil {
 		eng.CiteLink = func(it render.Item) string { return link(it.(*Item).Key()) }
 	}
-	return &Processor{style: style, items: items, eng: eng}, nil
+	return &Processor{style: style, items: items, eng: eng, markMissing: opts.MarkMissing}, nil
 }
 
 // RenderedCitation is the result of a citation registered with Cite.
 type RenderedCitation struct {
 	// Missing lists the keys of the citation's items that are not in the
-	// Items set, in citation order. They are left out of the output; a
-	// caller can show them as Pandoc does ("**doe2020?**") and warn.
+	// Items set, in citation order. Unless Options.MarkMissing is set,
+	// they are left out of the output.
 	Missing []string
 
 	p     *Processor
@@ -152,8 +161,9 @@ type RenderedCitation struct {
 
 // Cite registers a citation. Its output is available from the returned
 // value once all citations are registered. Items whose keys are unknown
-// are left out and listed in RenderedCitation.Missing; if none is known,
-// the citation renders as "".
+// are listed in RenderedCitation.Missing and left out, unless
+// Options.MarkMissing is set; if none is known, the citation then renders
+// as "".
 func (p *Processor) Cite(c Citation) (*RenderedCitation, error) {
 	in := render.CitationInput{NoteNumber: c.NoteNumber, Narrative: c.Narrative}
 	var missing []string
@@ -161,6 +171,16 @@ func (p *Processor) Cite(c Citation) (*RenderedCitation, error) {
 		it, err := p.items.Lookup(ci.Key)
 		if errors.Is(err, ErrUnknownItem) {
 			missing = append(missing, ci.Key)
+			if p.markMissing {
+				in.Missing = append(in.Missing, render.MissingCite{
+					Key: ci.Key, Prefix: ci.Prefix, Suffix: ci.Suffix, Index: len(in.Cites),
+				})
+				if len(in.Cites) == 0 {
+					// Without its author, a narrative citation is an
+					// ordinary one, as in Pandoc: "(<b>nope?</b>)".
+					in.Narrative = false
+				}
+			}
 			continue
 		}
 		if err != nil {

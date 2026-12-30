@@ -162,7 +162,7 @@ func (e *Engine) Citation(cites []Cite) *Node {
 	for i := range cites {
 		ptrs[i] = &cites[i]
 	}
-	return e.renderCitation(ptrs)
+	return e.renderCitation(ptrs, nil)
 }
 
 // Entry is a rendered bibliography entry. With second-field-align, First
