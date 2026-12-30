@@ -17,17 +17,20 @@ import (
 // without a label is a page. The locator is a run of words that contain
 // a digit, or are roman numerals after a label ("chap. iv"), joined by
 // "-", "–", ",", "&" or "and".
-// Braces force a locator: "{ii, A, D-Z}". Text that has no locator is
+// Braces force a locator: "{ii, A, D-Z}", "p. {x}" or "{p. x}". Text that has no locator is
 // returned as the suffix, with empty label and locator.
 func (p *Processor) ParseLocator(s string) (label, locator, suffix string) {
 	rest := strings.TrimLeftFunc(s, unicode.IsSpace)
 	label, rest = p.matchLabel(rest)
 	if strings.HasPrefix(rest, "{") {
 		if end := strings.IndexByte(rest, '}'); end > 0 {
+			inner := rest[1:end]
 			if label == "" {
-				label = "page"
+				if label, inner = p.matchLabel(inner); label == "" {
+					label = "page"
+				}
 			}
-			return label, rest[1:end], rest[end+1:]
+			return label, inner, rest[end+1:]
 		}
 	}
 	locator, after := scanLocator(rest, label != "")

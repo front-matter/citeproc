@@ -58,12 +58,14 @@ type Options struct {
 	// default an unknown cite is left out. Either way it is listed in
 	// RenderedCitation.Missing.
 	MarkMissing bool
-	// PandocCites follows Pandoc's citeproc in two places where it differs
+	// PandocCites follows Pandoc's citeproc in three places where it differs
 	// from citeproc-js. A cite with a prefix or suffix keeps its place in
 	// the citation, and only the cites between such cites are sorted
 	// ("(see Roe, 1999; Doe, 2020)"). And a narrative citation in a style
-	// whose citations have no names, such as a numeric one, has no author:
-	// "(1)", not "Doe (1)".
+	// whose citations have no names, such as a numeric one, has no author,
+	// "(1)", not "Doe (1)". And a cite that renders nothing, like the rest
+	// of a narrative MLA citation, is left out: "Doe", without
+	// citeproc-js's "[CSL STYLE ERROR: …]".
 	PandocCites bool
 }
 

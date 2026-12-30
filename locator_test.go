@@ -25,6 +25,7 @@ func TestParseLocator(t *testing.T) {
 		{"fig. 3a", "figure", "3a", ""},
 		{"12", "page", "12", ""},
 		{"12 and 15", "page", "12 and 15", ""},
+		{"{p. x}, y", "page", "x", ", y"},
 		{"{ii, A, D-Z}, suffix", "page", "ii, A, D-Z", ", suffix"},
 		{"chap. {Intro}", "chapter", "Intro", ""},
 		{"and elsewhere", "", "", "and elsewhere"},

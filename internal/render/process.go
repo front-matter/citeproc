@@ -681,7 +681,14 @@ func (e *Engine) renderCite(c *Cite) renderedCite {
 			out = y.elements([]csl.Element{fallbackAuthor}, "")
 		}
 	}
-	if out.empty() {
+	switch {
+	case !out.empty():
+	case e.PandocCites:
+		// Only its affixes, as in Pandoc: "see, more".
+		bare := *c
+		bare.Prefix = strings.TrimRight(c.Prefix, " ")
+		c = &bare
+	default:
 		// citeproc-js's placeholder for a cite that renders nothing.
 		out = leaf("[CSL STYLE ERROR: reference with no printed form.]")
 	}
@@ -760,6 +767,9 @@ func (e *Engine) renderCitation(cites []*Cite, missing []MissingCite) *Node {
 		return nil // every key was unknown
 	}
 	lay := e.Style.Citation.Layout
+	if e.PandocCites {
+		cites = e.printed(cites)
+	}
 	// Unknown cites follow the known ones of their run.
 	var parts []*Node
 	add := func(n *Node) {
@@ -959,6 +969,18 @@ func (e *Engine) renderNarrative(first *Cite, cites []*Cite, missing []MissingCi
 	out := seq(a, leaf(" "), r)
 	tidy(out, e.Locale.PunctuationInQuote())
 	return out, &Narrative{Author: a, Rest: r}
+}
+
+// printed returns the cites that render something or have an affix. The
+// rest of a narrative citation may not, as in MLA: "Doe".
+func (e *Engine) printed(cites []*Cite) []*Cite {
+	var out []*Cite
+	for _, c := range cites {
+		if c.affixed() || !e.renderCite(c).node.empty() {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // hasNames reports whether the citation layout renders names for c.
