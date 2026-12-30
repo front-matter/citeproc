@@ -518,6 +518,35 @@ func TestProcessorNarrative(t *testing.T) {
 	}
 }
 
+func TestProcessorNarrativeParts(t *testing.T) {
+	p := newProcessor(t, "chicago-notes-bibliography")
+	first, err := p.Cite(note(1, citeproc.CitationItem{Key: "doe2000a", Locator: "33"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A narrative citation in a note style: the author goes in the text,
+	// the rest in footnote 2. Doe is cited before, so the short form.
+	narrative, err := p.Cite(citeproc.Citation{
+		Items: []citeproc.CitationItem{{Key: "doe2000a", Locator: "40"}}, Narrative: true, NoteNumber: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if author, rest := narrative.NarrativeParts(citeproc.Text); author != "Doe" || rest != "First Book, 40." {
+		t.Errorf("narrative parts = %q, %q", author, rest)
+	}
+	if author, rest := narrative.NarrativeParts(citeproc.HTML); author != "Doe" || rest != "<i>First Book</i>, 40." {
+		t.Errorf("narrative parts (HTML) = %q, %q", author, rest)
+	}
+	if got := narrative.Format(citeproc.Text); got != "Doe First Book, 40." {
+		t.Errorf("Format = %q", got)
+	}
+	// Not narrative: the whole citation is the rest.
+	if author, rest := first.NarrativeParts(citeproc.Text); author != "" || rest != first.Format(citeproc.Text) {
+		t.Errorf("parts = %q, %q", author, rest)
+	}
+}
+
 func TestProcessorCiteLink(t *testing.T) {
 	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
 	if err != nil {

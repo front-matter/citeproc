@@ -11,6 +11,9 @@ versions may change the API.
 
 - `Style.IsNote` reports whether a style is a note style, whose citations
   go in footnotes numbered with `Citation.NoteNumber`.
+- `RenderedCitation.NarrativeParts` returns a narrative citation's author
+  and the rest of it separately, so that a note style can put the author in
+  the text and the rest in a footnote.
 - The embedded styles include `chicago-notes-bibliography` (Chicago Manual
   of Style 18th edition, notes and bibliography), a note style.
 

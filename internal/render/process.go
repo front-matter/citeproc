@@ -27,10 +27,19 @@ type BibItem struct {
 
 // Result holds the output of Process.
 type Result struct {
-	Citations    []*Node
+	Citations []*Node
+	// Narratives holds, for each narrative citation, its author and the
+	// rest of it, which Citations joins with a space; nil for others.
+	Narratives   []*Narrative
 	Bibliography []BibItem
 	// Trace is set when Engine.Trace is.
 	Trace *Trace
+}
+
+// Narrative is a narrative citation in two parts: the first cite's author,
+// and the citation without it (nil if empty).
+type Narrative struct {
+	Author, Rest *Node
 }
 
 // Trace records how a document was processed, for the test-suite runner,
@@ -150,10 +159,13 @@ func (e *Engine) Process(citations []CitationInput, nocite []Item) *Result {
 	res := &Result{Trace: trace}
 	for _, cites := range cits {
 		if n := narrative[len(res.Citations)]; n != nil {
-			res.Citations = append(res.Citations, e.renderNarrative(n, cites))
+			out, parts := e.renderNarrative(n, cites)
+			res.Citations = append(res.Citations, out)
+			res.Narratives = append(res.Narratives, parts)
 			continue
 		}
 		res.Citations = append(res.Citations, e.renderCitation(cites))
+		res.Narratives = append(res.Narratives, nil)
 	}
 	if e.Style.Bibliography != nil {
 		res.Bibliography = e.renderBibliography(bibCites)
@@ -836,8 +848,9 @@ func (e *Engine) collapseNames(cites []*Cite) *Node {
 }
 
 // renderNarrative renders a narrative citation: the author of first, a
-// space, and the citation of cites with first's author suppressed.
-func (e *Engine) renderNarrative(first *Cite, cites []*Cite) *Node {
+// space, and the citation of cites with first's author suppressed. It
+// also returns the two parts.
+func (e *Engine) renderNarrative(first *Cite, cites []*Cite) (*Node, *Narrative) {
 	author := *first
 	author.AuthorOnly, author.SuppressAuthor = true, false
 	author.Locator, author.Label, author.Prefix, author.Suffix = "", "", "", ""
@@ -852,11 +865,11 @@ func (e *Engine) renderNarrative(first *Cite, cites []*Cite) *Node {
 	a := e.renderCitation([]*Cite{&author})
 	r := e.renderCitation(others)
 	if r.empty() || Plain(r) == "" {
-		return a
+		return a, &Narrative{Author: a}
 	}
 	out := seq(a, leaf(" "), r)
 	tidy(out, e.Locale.PunctuationInQuote())
-	return out
+	return out, &Narrative{Author: a, Rest: r}
 }
 
 // authorOnly reports whether every cite is author-only.

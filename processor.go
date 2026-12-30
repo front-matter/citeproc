@@ -233,6 +233,24 @@ func (c *RenderedCitation) Format(f Format) string {
 	return formatNode(c.p.finish().Citations[c.index], f)
 }
 
+// NarrativeParts returns a narrative citation in two parts: the first
+// cite's author ("Doe") and the rest of the citation without it ("(2020,
+// p. 33)"), which Format joins with a space. A note style puts the author
+// in the text and the rest in the footnote, as Pandoc does. rest is "" if
+// nothing follows the author. For a citation that is not narrative,
+// author is "" and rest is the whole citation.
+func (c *RenderedCitation) NarrativeParts(f Format) (author, rest string) {
+	res := c.p.finish()
+	n := res.Narratives[c.index]
+	if n == nil {
+		return "", formatNode(res.Citations[c.index], f)
+	}
+	if n.Rest != nil {
+		rest = formatNode(n.Rest, f)
+	}
+	return formatNode(n.Author, f), rest
+}
+
 func formatNode(n *render.Node, f Format) string {
 	if f == Text {
 		return render.Plain(n)
