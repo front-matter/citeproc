@@ -169,3 +169,41 @@ func TestNumericPreservesSpaces(t *testing.T) {
 		}
 	}
 }
+
+// Hyphens as citeproc-js 2.5.0 reads them: those of identifiers are not those
+// of ranges, and leading zeros are kept.
+func TestNumericHyphens(t *testing.T) {
+	tests := []struct {
+		in      string
+		numeric bool
+		str     string
+	}{
+		{"TR-2024-017", false, "TR-2024-017"},
+		{"TR–2024–017", false, "TR–2024–017"},
+		{"TR 2024-017", false, "TR 2024-017"},
+		{"TR-017", false, "TR-017"},
+		{"RFC-2119", false, "RFC-2119"},
+		{"SP 800-53", false, "SP 800-53"},
+		{"ISO 9001-2015", false, "ISO 9001-2015"},
+		{"#5-6", false, "#5-6"},
+		{"D23-1045", true, "D23-1045"},
+		{"X12-05", true, "X12-05"},
+		{"2024-017", true, "2024–017"},
+		{"01-03", true, "01–03"},
+		{"1-3, 05", true, "1–3, 05"},
+		{"1-000", true, "1–000"},
+		{"1-0", true, "1–0"},
+		{"007", true, "007"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			_, err := ParseNumeric(tt.in)
+			if (err == nil) != tt.numeric {
+				t.Errorf("ParseNumeric(%q) error = %v, want numeric %v", tt.in, err, tt.numeric)
+			}
+			if got := numericOrString(tt.in); got != tt.str {
+				t.Errorf("%q renders as %q, want %q", tt.in, got, tt.str)
+			}
+		})
+	}
+}

@@ -866,6 +866,42 @@ func TestProcessorSubstituteAndLiteralDate(t *testing.T) {
 	}
 }
 
+// A hyphen in a report number belongs to the number: it is no range, keeps its
+// leading zeros and takes a singular label. "3-5" is a range.
+func TestProcessorReportNumber(t *testing.T) {
+	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct{ number, want string }{
+		{"TR-2024-017", "No. TR-2024-017"},
+		{"SP 800-53", "No. SP 800-53"},
+		{`2024\\-017`, "No. 2024-017"},
+		{"017", "No. 017"},
+		{"3-5", "Nos. 3–5"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.number, func(t *testing.T) {
+			items, err := citeproc.ParseItems(strings.NewReader(
+				`[{"id": "a", "type": "report", "title": "T", "number": "` + tt.number + `", "issued": {"date-parts": [[2024]]}}]`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := citeproc.NewProcessor(st, items, citeproc.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := p.Nocite("*"); err != nil {
+				t.Fatal(err)
+			}
+			want := "T. (2024). " + tt.want + "."
+			if got := p.Bibliography().Format(citeproc.Text); got != want {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // A date range whose ends differ in precision keeps every part of both.
 // APA renders the year apart from the month and day; "text" and "day-first"
 // render the date in one piece. The expectations are Pandoc's, except for

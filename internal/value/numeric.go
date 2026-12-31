@@ -50,6 +50,10 @@ type Numeric struct {
 	Parts  []NumPart
 	Prefix string
 	Suffix string // includes the whitespace between the last number and it
+
+	// zeros holds the leading zeros of each number after the first, whose
+	// zeros are in Prefix. It is nil if there are none.
+	zeros []string
 }
 
 // Errors returned by ParseNumeric.
@@ -58,10 +62,15 @@ var (
 	ErrTrailingText      = errors.New("unexpected characters after suffix")
 	errInvalidDelimiter  = errors.New("not a delimiter")
 	errNumberOutOfBounds = errors.New("number out of bounds")
+	errIdentifier        = errors.New("hyphen of an identifier, not of a range")
 )
 
 // ParseNumeric parses s as a numeric value. Strings that are not numeric
 // ("11E201", "1.36", "spring") return an error; callers keep them as text.
+//
+// As in citeproc-js, identifiers with a hyphen are not numeric either: a
+// hyphen after a prefix is no minus sign ("RFC-2119"), and numbers after a
+// prefix that isn't a plain word are not a range ("TR-2024-017", "SP 800-53").
 func ParseNumeric(s string) (Numeric, error) {
 	sc := scanner{s: s}
 	sc.eatSpace()
@@ -78,6 +87,9 @@ func ParseNumeric(s string) (Numeric, error) {
 		}
 	}
 	prefix := s[start:sc.i]
+	if r, ok := sc.peek(); ok && r == '-' && prefix != "" {
+		return Numeric{}, errIdentifier
+	}
 
 	first, err := sc.number()
 	if err != nil {
@@ -86,12 +98,14 @@ func ParseNumeric(s string) (Numeric, error) {
 	spaceAfter := sc.eatSpace()
 
 	var parts []NumPart
+	zeros := []string{""}
 	if r, ok := sc.peek(); ok && isNumDelimiter(r) {
 		sc.next()
 		sc.eatWhile(isNumDelimiter)
 		parts = append(parts, NumPart{first, delimiterOf(r)})
 		for {
 			sc.eatSpace()
+			zeros = append(zeros, sc.leadingZeros())
 			n, err := sc.number()
 			if err != nil {
 				return Numeric{}, err
@@ -114,6 +128,12 @@ func ParseNumeric(s string) (Numeric, error) {
 		return Numeric{}, ErrTrailingText
 	}
 	n := Numeric{Parts: parts, Prefix: prefix}
+	if strings.Join(zeros, "") != "" {
+		n.zeros = zeros
+	}
+	if n.hasRange() && strings.ContainsFunc(prefix, func(r rune) bool { return r != '0' && !unicode.IsLetter(r) }) {
+		return Numeric{}, errIdentifier
+	}
 	if post != "" {
 		n.Suffix = spaceAfter + post
 	}
@@ -160,13 +180,46 @@ func (n Numeric) IsPlural(numberOf bool) bool {
 	return true
 }
 
+// hasRange reports whether a hyphen joins two of the numbers.
+func (n Numeric) hasRange() bool {
+	for _, p := range n.Parts {
+		if p.Delim == Hyphen {
+			return true
+		}
+	}
+	return false
+}
+
+// Zeros returns the leading zeros of the number at index i. Those of the
+// first number are part of Prefix.
+func (n Numeric) Zeros(i int) string {
+	if n.zeros == nil {
+		return ""
+	}
+	return n.zeros[i]
+}
+
+// RangeDelimiter returns what joins the numbers of a range: an en dash, or a
+// hyphen if they have a prefix ("D23-1045"), as in citeproc-js.
+func (n Numeric) RangeDelimiter() string {
+	if strings.Trim(n.Prefix, "0") != "" {
+		return "-"
+	}
+	return Hyphen.String()
+}
+
 // String renders n with its delimiters' display forms.
 func (n Numeric) String() string {
 	var b strings.Builder
 	b.WriteString(n.Prefix)
-	for _, p := range n.Parts {
+	for i, p := range n.Parts {
+		b.WriteString(n.Zeros(i))
 		b.WriteString(strconv.Itoa(p.N))
-		b.WriteString(p.Delim.String())
+		if p.Delim == Hyphen {
+			b.WriteString(n.RangeDelimiter())
+		} else {
+			b.WriteString(p.Delim.String())
+		}
 	}
 	b.WriteString(n.Suffix)
 	return b.String()
@@ -233,6 +286,20 @@ func (sc *scanner) eatWhile(pred func(rune) bool) string {
 }
 
 func (sc *scanner) eatSpace() string { return sc.eatWhile(unicode.IsSpace) }
+
+// leadingZeros reads the zeros before a number, but not a zero that is the
+// number itself.
+func (sc *scanner) leadingZeros() string {
+	zeros := sc.eatWhile(func(r rune) bool { return r == '0' })
+	if zeros == "" {
+		return ""
+	}
+	if r, ok := sc.peek(); !ok || !unicode.IsNumber(r) {
+		sc.i--
+		return zeros[1:]
+	}
+	return zeros
+}
 
 // number reads an optionally negative run of digits. Like hayagriva, it
 // consumes any Unicode number characters but only converts ASCII digits, so

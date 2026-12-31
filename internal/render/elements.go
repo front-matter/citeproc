@@ -146,7 +146,7 @@ func (c *ctx) textVariable(t *csl.Text) *Node {
 		if _, err := value.ParseNumeric(s); err == nil && strings.ContainsAny(s, "-–") {
 			return c.formatNumber(name, s, csl.NumberNumeric)
 		}
-		return c.richText(s)
+		return c.numberText(s)
 	case "URL", "DOI", "PMID", "PMCID":
 		n := &Node{Text: s, Verbatim: true}
 		if c.e != nil && c.e.LinkURLs {
@@ -159,8 +159,15 @@ func (c *ctx) textVariable(t *csl.Text) *Node {
 		if _, err := value.ParseNumeric(s); err == nil {
 			return c.formatNumber(name, s, csl.NumberNumeric)
 		}
+		return c.numberText(s)
 	}
 	return c.richText(s)
+}
+
+// numberText renders the text of a number variable that is not numeric. An
+// escaped hyphen ("\-"), which is never that of a range, is a hyphen.
+func (c *ctx) numberText(s string) *Node {
+	return c.richText(strings.ReplaceAll(s, `\-`, "-"))
 }
 
 // richText parses CSL-JSON rich-text markup and straight quotation marks
@@ -561,12 +568,12 @@ func (c *ctx) formatNumber(variable, s string, form csl.NumberForm) *Node {
 		if n := c.labelledNumber(variable, s, form); n != nil {
 			return n
 		}
-		return c.richText(s)
+		return c.numberText(s)
 	}
 	gender := c.loc.Gender(variable)
 	var b strings.Builder
 	b.WriteString(num.Prefix)
-	for _, p := range num.Parts {
+	for i, p := range num.Parts {
 		switch form {
 		case csl.NumberOrdinal:
 			b.WriteString(itoa(p.N) + c.loc.Ordinal(p.N, gender))
@@ -575,7 +582,7 @@ func (c *ctx) formatNumber(variable, s string, form csl.NumberForm) *Node {
 		case csl.NumberRoman:
 			b.WriteString(roman(p.N))
 		default:
-			b.WriteString(itoa(p.N))
+			b.WriteString(num.Zeros(i) + itoa(p.N))
 		}
 		switch p.Delim {
 		case value.Comma:
@@ -583,7 +590,7 @@ func (c *ctx) formatNumber(variable, s string, form csl.NumberForm) *Node {
 		case value.Ampersand:
 			b.WriteString(" " + c.ampersand() + " ")
 		case value.Hyphen:
-			b.WriteString("–")
+			b.WriteString(num.RangeDelimiter())
 		}
 	}
 	b.WriteString(num.Suffix)
@@ -679,6 +686,9 @@ func (c *ctx) isPlural(variable, s string) bool {
 // not a list of numbers and reads as singular, as in citeproc-js.
 func looksPlural(s string) bool {
 	s = strings.ReplaceAll(s, `\-`, "")
+	if m := identifierPrefix.FindStringSubmatch(s); m != nil && !romanLower(m[1]) {
+		return false
+	}
 	for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) }) {
 		if len([]rune(w)) > 1 && !romanNumeral(w) {
 			return false
@@ -686,6 +696,14 @@ func looksPlural(s string) bool {
 	}
 	return strings.ContainsAny(s, "-–,&")
 }
+
+// identifierPrefix matches the start of an identifier such as "A-1" or
+// "MD-2024-1", which is not a range unless it starts with a page in roman
+// numerals ("iv-6").
+var identifierPrefix = regexp.MustCompile(`^\s*(\pL+)[-–]\d`)
+
+// romanLower reports whether w is written in lower-case roman numeral letters.
+func romanLower(w string) bool { return strings.Trim(w, "ivxlcdm") == "" }
 
 // romanNumeral reports whether w is written in roman numeral letters.
 func romanNumeral(w string) bool {
