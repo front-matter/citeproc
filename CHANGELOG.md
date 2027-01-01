@@ -17,6 +17,16 @@ versions may change the API.
 - The embedded locales include British English (`en-GB`) and French
   (`fr-FR`).
 
+### Changed
+
+- Updated the embedded `apa` and `modern-language-association` styles to the
+  current official versions of February 2026. APA writes "[Data set]", gives
+  the publisher as author of software without an author, and "No." only
+  before numeric report numbers. MLA uses "———" for repeated authors.
+- Updated the embedded English locale to the official version of January 2026.
+  The short months are "June", "July" and "Sept."; this also changes
+  `vancouver`, but not `vancouver-nlm`.
+
 ### Fixed
 
 - An edition that is an ordinal already ("2nd") prints as "2nd ed.", not

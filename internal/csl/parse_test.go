@@ -264,17 +264,17 @@ func TestNameOptionsCascade(t *testing.T) {
 		t.Errorf("bibliography scope: et-al-min %v, use-first %v, use-last %v", *bib.EtAlMin, *bib.EtAlUseFirst, *bib.EtAlUseLast)
 	}
 
-	// The first cs:names in APA's "author-bib" macro sets its own name
+	// The first cs:names in APA's "author" macro sets its own name
 	// attributes and inherits et-al from the bibliography.
 	var names *Names
-	Walk(s.Macros["author-bib"].Children, func(el Element) bool {
+	Walk(s.Macros["author"].Children, func(el Element) bool {
 		if n, ok := el.(*Names); ok && names == nil && n.Name != nil {
 			names = n
 		}
 		return true
 	})
 	if names == nil {
-		t.Fatal("no cs:names with cs:name in macro author-bib")
+		t.Fatal("no cs:names with cs:name in macro author")
 	}
 	got := names.NameOptionsIn(bib)
 	if got.And != AndSymbol || *got.InitializeWith != ". " || got.NameAsSortOrder != SortOrderAll ||

@@ -22,7 +22,7 @@ func TestLoadStyle(t *testing.T) {
 		}
 	}
 	s, err := LoadStyle(Styles(), "apa.csl")
-	if err != nil || s.Title() != "American Psychological Association 7th edition" {
+	if err != nil || s.Title() != "APA Style 7th edition" {
 		t.Errorf("LoadStyle(apa.csl) = %v, %v", s, err)
 	}
 }

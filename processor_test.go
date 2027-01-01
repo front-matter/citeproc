@@ -867,16 +867,17 @@ func TestProcessorSubstituteAndLiteralDate(t *testing.T) {
 }
 
 // A hyphen in a report number belongs to the number: it is no range, keeps its
-// leading zeros and takes a singular label. "3-5" is a range.
+// leading zeros and takes no plural label. "3-5" is a range. APA labels only
+// numeric report numbers.
 func TestProcessorReportNumber(t *testing.T) {
 	st, err := citeproc.LoadStyle(citeproc.Styles(), "apa")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct{ number, want string }{
-		{"TR-2024-017", "No. TR-2024-017"},
-		{"SP 800-53", "No. SP 800-53"},
-		{`2024\\-017`, "No. 2024-017"},
+		{"TR-2024-017", "TR-2024-017"},
+		{"SP 800-53", "SP 800-53"},
+		{`2024\\-017`, "2024-017"},
 		{"017", "No. 017"},
 		{"3-5", "Nos. 3–5"},
 	}
