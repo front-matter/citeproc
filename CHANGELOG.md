@@ -17,6 +17,11 @@ versions may change the API.
 - The embedded locales include British English (`en-GB`) and French
   (`fr-FR`).
 
+### Fixed
+
+- An edition that is an ordinal already ("2nd") prints as "2nd ed.", not
+  "2ndnd ed.".
+
 ## [0.3.2] - 2026-12-31
 
 ### Fixed

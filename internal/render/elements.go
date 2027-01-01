@@ -593,8 +593,35 @@ func (c *ctx) formatNumber(variable, s string, form csl.NumberForm) *Node {
 			b.WriteString(num.RangeDelimiter())
 		}
 	}
-	b.WriteString(num.Suffix)
+	if form != csl.NumberOrdinal && form != csl.NumberLongOrdinal || !c.ordinalEnding(num, gender) {
+		b.WriteString(num.Suffix)
+	}
 	return leaf(b.String())
+}
+
+// ordinalEnding reports whether the suffix of num is the ending of an
+// ordinal, in English or the output locale: "2nd" as an ordinal is "2nd",
+// not "2ndnd".
+func (c *ctx) ordinalEnding(num value.Numeric, gender csl.Gender) bool {
+	n := num.Parts[len(num.Parts)-1].N
+	return num.Suffix != "" &&
+		(strings.EqualFold(num.Suffix, englishOrdinal(n)) || num.Suffix == c.loc.Ordinal(n, gender))
+}
+
+// englishOrdinal returns the ending of n as an English ordinal.
+func englishOrdinal(n int) string {
+	if n%100 >= 11 && n%100 <= 13 {
+		return "th"
+	}
+	switch n % 10 {
+	case 1:
+		return "st"
+	case 2:
+		return "nd"
+	case 3:
+		return "rd"
+	}
+	return "th"
 }
 
 // roman returns n in lower-case Roman numerals; numbers outside 1–3999

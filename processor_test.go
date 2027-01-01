@@ -968,3 +968,40 @@ func TestProcessorUnevenDateRange(t *testing.T) {
 		})
 	}
 }
+
+// TestProcessorFixes covers entries that citeproc rendered differently from
+// citeproc-js and Pandoc, which agree on the wanted text.
+func TestProcessorFixes(t *testing.T) {
+	const book = `"type": "book", "title": "T", "author": [{"family": "Doe", "given": "J"}], "issued": {"date-parts": [[2020]]}`
+	tests := []struct {
+		name, style, locale, items string
+		want                       []string
+	}{
+		{"edition 2nd", "apa", "", `[{"id": "a", ` + book + `, "edition": "2nd"}]`, []string{"Doe, J. (2020). T (2nd ed.)."}},
+		{"edition 11th", "apa", "", `[{"id": "a", ` + book + `, "edition": "11th"}]`, []string{"Doe, J. (2020). T (11th ed.)."}},
+		{"edition 2", "apa", "", `[{"id": "a", ` + book + `, "edition": "2"}]`, []string{"Doe, J. (2020). T (2nd ed.)."}},
+		{"edition 2nd in German", "apa", "de-DE", `[{"id": "a", ` + book + `, "edition": "2nd"}]`, []string{"Doe, J. (2020). T (2. Aufl.)."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			st, err := citeproc.LoadStyle(citeproc.Styles(), tt.style)
+			if err != nil {
+				t.Fatal(err)
+			}
+			items, err := citeproc.ParseItems(strings.NewReader(tt.items))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := citeproc.NewProcessor(st, items, citeproc.Options{Locale: tt.locale})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := p.Nocite("*"); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := p.Bibliography().Format(citeproc.Text), strings.Join(tt.want, "\n"); got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
