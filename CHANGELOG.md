@@ -30,6 +30,10 @@ versions may change the API.
   citeproc-js. A web page without an author has its title in the right
   place in Vancouver, and a report without one its number in APA:
   "T (TR-2024-017). (2024)."
+- `text-case="capitalize-first"` leaves words with capitals ("arXiv") and
+  numbers ("5th") alone, and title case the parts of a word after an
+  underscore ("some_data"). Title case keeps "the" lower-case after an
+  abbreviation and a comma ("Gen. Nov., the Oldest").
 - A bibliography entry shows no more authors before "et al." than the style
   asks for when its citation needs more names to be told apart (Chicago).
 - Names that were told apart by given names keep them if a year-suffix is

@@ -61,12 +61,15 @@ func applyCase(n *Node, tc csl.TextCase, english bool, sc unicode.SpecialCase) {
 			}
 		}
 	case csl.CaseCapitalizeFirst:
-		for i, r := range rs {
-			if unicode.IsLetter(r) {
-				if !protect[i] {
-					rs[i] = sc.ToUpper(r)
-				}
-				break
+		// As CSL 1.0.2 asks, only a lower-case word is capitalized: not
+		// "arXiv", nor the ending of "5th".
+		if ws := words(rs); len(ws) > 0 {
+			w := ws[0]
+			for w.start < w.end-1 && unicode.IsPunct(rs[w.start]) {
+				w.start++ // an opening quote
+			}
+			if !protect[w.start] && isLower(rs[w.start:w.end]) {
+				rs[w.start] = sc.ToUpper(rs[w.start])
 			}
 		}
 	case csl.CaseCapitalizeAll:
@@ -101,12 +104,12 @@ func applyCase(n *Node, tc csl.TextCase, english bool, sc unicode.SpecialCase) {
 type word struct{ start, end int }
 
 // words splits rs at spaces and hyphens-free punctuation into words: runs
-// of letters, digits and apostrophes.
+// of letters, digits, underscores and apostrophes.
 func words(rs []rune) []word {
 	var ws []word
 	start := -1
 	for i, r := range rs {
-		in := unicode.IsLetter(r) || unicode.IsDigit(r) || r == '\'' || r == '’'
+		in := unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '\'' || r == '’'
 		switch {
 		case in && start < 0:
 			start = i
@@ -198,9 +201,14 @@ func titleCase(rs []rune, protect []bool, sc unicode.SpecialCase) {
 }
 
 // afterColon reports whether rs[from:to], the gap between two words,
-// contains a colon (or another sentence-ending mark).
+// contains a colon (or another sentence-ending mark). A full stop before a
+// comma ends an abbreviation ("gen. nov., the oldest").
 func afterColon(rs []rune, from, to int) bool {
-	for _, r := range rs[from:to] {
+	gap := rs[from:to]
+	for i, r := range gap {
+		if r == '.' && i+1 < len(gap) && gap[i+1] == ',' {
+			continue
+		}
 		if r == ':' || r == '?' || r == '!' || r == '.' {
 			return true
 		}

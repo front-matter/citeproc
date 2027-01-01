@@ -983,6 +983,7 @@ func TestProcessorFixes(t *testing.T) {
 		{"edition 11th", "apa", "", `[{"id": "a", ` + book + `, "edition": "11th"}]`, []string{"Doe, J. (2020). T (11th ed.)."}},
 		{"edition 2", "apa", "", `[{"id": "a", ` + book + `, "edition": "2"}]`, []string{"Doe, J. (2020). T (2nd ed.)."}},
 		{"edition 2nd in German", "apa", "de-DE", `[{"id": "a", ` + book + `, "edition": "2nd"}]`, []string{"Doe, J. (2020). T (2. Aufl.)."}},
+		{"edition with text", "modern-language-association", "", `[{"id": "a", ` + book + `, "edition": "5th ed."}]`, []string{"Doe, J. T. 5th ed., 2020."}},
 		{"editor of a German item", "apa", "", `[{"id": "a", ` + chapter + `, "language": "de"}]`, []string{"Doe, J. (2020). T. In A. Roe (Ed.), Book."}},
 		{"no year-suffix for names that initials tell apart", "apa", "", `[
 			{"id": "a", ` + paper + `, "title": "A", "author": [{"family": "Fenner", "given": "M H"}], "issued": {"date-parts": [[2002]]}},
@@ -998,6 +999,9 @@ func TestProcessorFixes(t *testing.T) {
 			{"id": "a", "type": "book", "title": "A", "author": [{"family": "One", "given": "A."}, {"family": "Two", "given": "A."}, {"family": "Three", "given": "A."}, {"family": "Four", "given": "A."}, {"family": "Yi", "given": "A."}, {"family": "Six", "given": "A."}, {"family": "Seven", "given": "A."}], "issued": {"date-parts": [[2020]]}},
 			{"id": "b", "type": "book", "title": "B", "author": [{"family": "One", "given": "A."}, {"family": "Two", "given": "A."}, {"family": "Three", "given": "A."}, {"family": "Four", "given": "A."}, {"family": "Zhu", "given": "A."}, {"family": "Six", "given": "A."}, {"family": "Seven", "given": "A."}], "issued": {"date-parts": [[2020]]}}]`,
 			[]string{"One, A., A. Two, A. Three, A. Four, A. Yi, et al. 2020. A.", "One, A., A. Two, A. Three, A. Four, A. Zhu, et al. 2020. B."}},
+		{"title case after an abbreviation", "chicago-author-date", "",
+			`[{"id": "a", "type": "book", "title": "Kretzoiarctos gen. nov., the oldest member. The end", "language": "en", "issued": {"date-parts": [[2012]]}}]`,
+			[]string{"Kretzoiarctos Gen. Nov., the Oldest Member. The End. 2012."}},
 		{"labels in French", "apa", "fr-FR", `[{"id": "a", "type": "book", "title": "T", "editor": [{"family": "Doe", "given": "Jane"}], "issued": {"date-parts": [[2020]]}}]`,
 			[]string{"Doe, J. (Éd.). (2020). T."}},
 		{"year-suffixes by person", "chicago-author-date", "", `[
@@ -1008,6 +1012,8 @@ func TestProcessorFixes(t *testing.T) {
 			[]string{"Fenner, Martin. 2013a. A.", "Fenner, Martin. 2013b. B.", "Fenner, Martin H. 2013a. C.", "Fenner, Martin H. 2013b. D."}},
 		{"condition on a substituted variable", "vancouver", "", `[{"id": "a", "type": "webpage", "title": "Title", "container-title": "Site", "URL": "https://example.org/", "issued": {"date-parts": [[2015]]}}]`,
 			[]string{"1. Site [Internet]. 2015. Title. Available from: https://example.org/"}},
+		{"title case keeps underscores", "chicago-notes-bibliography", "", `[{"id": "a", ` + paper + `, "title": "The some_data file", "author": [{"family": "Doe", "given": "J"}], "issued": {"date-parts": [[2020]]}}]`,
+			[]string{"Doe, J. “The Some_data File.” J, 2020."}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
