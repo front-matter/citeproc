@@ -26,6 +26,8 @@ func isPunct(r rune) bool { _, ok := mergedPunct[r]; return ok }
 //
 //   - with punctInQuote, a period or comma after a closing quotation mark
 //     moves inside it;
+//   - without it, a period after the closing mark is dropped if the quoted
+//     text ends a sentence itself ("‘Why?’." → "‘Why?’");
 //   - two adjacent spaces collapse, and a space before ".,])" is dropped;
 //   - two punctuation marks merge (". ." → ".", "? ." → "?").
 //
@@ -44,8 +46,12 @@ func tidy(n *Node, punctInQuote bool) {
 		}
 		prev := ls[prevIdx]
 		if !prev.Verbatim && !next.Verbatim {
-			if punctInQuote && prev.Quote == 2 && !prev.stay {
-				moveIntoQuote(ls[:prevIdx], next)
+			if prev.Quote == 2 && !prev.stay {
+				if punctInQuote {
+					moveIntoQuote(ls[:prevIdx], next)
+				} else {
+					dropAfterQuote(ls[:prevIdx], next)
+				}
 			}
 			joinLeaves(prev, next)
 			// A merge right after a closing quotation mark ("”:" and
@@ -95,6 +101,25 @@ func moveIntoQuote(inner []*Node, next *Node) {
 		mark := &Node{Text: string(r)}
 		joinLeaves(in, mark)
 		in.Text += mark.Text
+		return
+	}
+}
+
+// dropAfterQuote removes a leading period of next if the last leaf inside the
+// quotation marks (the last non-empty leaf of inner) ends with a period,
+// exclamation or question mark, as citeproc-js does.
+func dropAfterQuote(inner []*Node, next *Node) {
+	if !strings.HasPrefix(next.Text, ".") {
+		return
+	}
+	for k := len(inner) - 1; k >= 0; k-- {
+		in := inner[k]
+		if in.Text == "" || in.Quote == 2 {
+			continue
+		}
+		if in.Quote == 0 && strings.ContainsAny(in.Text[len(in.Text)-1:], ".!?") {
+			next.Text = next.Text[1:]
+		}
 		return
 	}
 }

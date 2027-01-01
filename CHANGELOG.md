@@ -41,6 +41,9 @@ versions may change the API.
   "(Fenner 2013a)" and "(Fenner 2013c)" (Chicago).
 - Labels take title case in every language: "(Éd.)", not "(éd.)", in French
   APA.
+- In locales with punctuation outside quotation marks (British English,
+  French, German), no period follows a quoted title that ends with one or
+  with "?" or "!": "‘Why?’ Nature", not "‘Why?’. Nature".
 
 ## [0.3.2] - 2026-12-31
 
