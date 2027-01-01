@@ -14,6 +14,8 @@ versions may change the API.
   (Vancouver) with its parent style `nlm-citation-sequence`.
 - `LoadStyle` loads a dependent style, such as `vancouver-nlm`, with the
   formatting of its parent style if the file system has that too.
+- The embedded locales include British English (`en-GB`) and French
+  (`fr-FR`).
 
 ## [0.3.2] - 2026-12-31
 
