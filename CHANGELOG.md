@@ -26,6 +26,10 @@ versions may change the API.
 - Names that initials tell apart get them even if two other names with the
   same family name can't be told apart. "Fenner, M. H. (2010)" no longer
   gets a year-suffix because of "Fenner, M. (2010)".
+- Conditions see the variables that `cs:substitute` has rendered, as in
+  citeproc-js. A web page without an author has its title in the right
+  place in Vancouver, and a report without one its number in APA:
+  "T (TR-2024-017). (2024)."
 - A bibliography entry shows no more authors before "et al." than the style
   asks for when its citation needs more names to be told apart (Chicago).
 - Names that were told apart by given names keep them if a year-suffix is

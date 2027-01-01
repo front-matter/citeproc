@@ -894,7 +894,7 @@ func TestProcessorReportNumber(t *testing.T) {
 			if err := p.Nocite("*"); err != nil {
 				t.Fatal(err)
 			}
-			want := "T. (2024). " + tt.want + "."
+			want := "T (" + tt.want + "). (2024)."
 			if got := p.Bibliography().Format(citeproc.Text); got != want {
 				t.Errorf("got %q, want %q", got, want)
 			}
@@ -1006,6 +1006,8 @@ func TestProcessorFixes(t *testing.T) {
 			{"id": "c", "type": "book", "title": "C", "author": [{"family": "Fenner", "given": "Martin H"}], "issued": {"date-parts": [[2013]]}},
 			{"id": "d", "type": "book", "title": "D", "author": [{"family": "Fenner", "given": "Martin H"}], "issued": {"date-parts": [[2013]]}}]`,
 			[]string{"Fenner, Martin. 2013a. A.", "Fenner, Martin. 2013b. B.", "Fenner, Martin H. 2013a. C.", "Fenner, Martin H. 2013b. D."}},
+		{"condition on a substituted variable", "vancouver", "", `[{"id": "a", "type": "webpage", "title": "Title", "container-title": "Site", "URL": "https://example.org/", "issued": {"date-parts": [[2015]]}}]`,
+			[]string{"1. Site [Internet]. 2015. Title. Available from: https://example.org/"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

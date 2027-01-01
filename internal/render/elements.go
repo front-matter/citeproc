@@ -814,7 +814,9 @@ func (c *ctx) matches(b *csl.Branch) bool {
 		tests = append(tests, c.item.Type() == v)
 	}
 	for _, v := range cond.Variable {
-		tests = append(tests, c.has(v))
+		// As in citeproc-js, a condition sees the variables that
+		// cs:substitute has rendered; only their output is suppressed.
+		tests = append(tests, c.set(v))
 	}
 	switch b.Match {
 	case csl.MatchAny:

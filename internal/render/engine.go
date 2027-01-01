@@ -498,6 +498,14 @@ func (c *ctx) has(name string) bool {
 	return c.variable(name) != ""
 }
 
+// set is has without regard to the variables that are suppressed.
+func (c *ctx) set(name string) bool {
+	saved := c.suppressed
+	c.suppressed = nil
+	defer func() { c.suppressed = saved }()
+	return c.has(name)
+}
+
 // used records that a variable rendered; inside cs:substitute it is then
 // suppressed, but for its label (see labelled).
 func (c *ctx) used(name string) {
