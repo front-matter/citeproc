@@ -70,8 +70,12 @@ func (c *Cite) affixed() bool { return c.Prefix != "" || c.Suffix != "" }
 
 // ItemState is an item's disambiguation state.
 type ItemState struct {
-	// AddNames is the number of names shown beyond et-al-use-first.
+	// AddNames is the number of names a citation shows beyond
+	// et-al-use-first.
 	AddNames int
+	// Names is the number of names a citation shows with AddNames. The
+	// bibliography entry, which may show more anyway, shows at least these.
+	Names int
 	// Given maps a name's position in the first name list to its given
 	// name expansion: 1 for initials, 2 for the full given name.
 	Given map[int]int

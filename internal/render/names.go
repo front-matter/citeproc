@@ -279,7 +279,11 @@ func (c *ctx) truncated(n int, opts nameOpts) (bool, int) {
 	if opts.etAlMin > 0 && opts.etAlUseFirst >= 0 && n >= opts.etAlMin {
 		shown := opts.etAlUseFirst
 		if c.recording {
-			shown += c.state().AddNames
+			if c.bib {
+				shown = max(shown, c.state().Names)
+			} else {
+				shown += c.state().AddNames
+			}
 		}
 		if shown < n {
 			return true, shown

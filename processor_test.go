@@ -974,6 +974,7 @@ func TestProcessorUnevenDateRange(t *testing.T) {
 func TestProcessorFixes(t *testing.T) {
 	const book = `"type": "book", "title": "T", "author": [{"family": "Doe", "given": "J"}], "issued": {"date-parts": [[2020]]}`
 	const chapter = `"type": "chapter", "title": "T", "container-title": "Book", "author": [{"family": "Doe", "given": "J"}], "editor": [{"family": "Roe", "given": "A"}], "issued": {"date-parts": [[2020]]}`
+	const paper = `"type": "article-journal", "container-title": "J"`
 	tests := []struct {
 		name, style, locale, items string
 		want                       []string
@@ -983,8 +984,28 @@ func TestProcessorFixes(t *testing.T) {
 		{"edition 2", "apa", "", `[{"id": "a", ` + book + `, "edition": "2"}]`, []string{"Doe, J. (2020). T (2nd ed.)."}},
 		{"edition 2nd in German", "apa", "de-DE", `[{"id": "a", ` + book + `, "edition": "2nd"}]`, []string{"Doe, J. (2020). T (2. Aufl.)."}},
 		{"editor of a German item", "apa", "", `[{"id": "a", ` + chapter + `, "language": "de"}]`, []string{"Doe, J. (2020). T. In A. Roe (Ed.), Book."}},
+		{"no year-suffix for names that initials tell apart", "apa", "", `[
+			{"id": "a", ` + paper + `, "title": "A", "author": [{"family": "Fenner", "given": "M H"}], "issued": {"date-parts": [[2002]]}},
+			{"id": "b", ` + paper + `, "title": "B", "author": [{"family": "Fenner", "given": "Martin H"}], "issued": {"date-parts": [[2010]]}},
+			{"id": "c", ` + paper + `, "title": "C", "author": [{"family": "Fenner", "given": "Martin"}], "issued": {"date-parts": [[2010]]}},
+			{"id": "d", ` + paper + `, "title": "D", "author": [{"family": "Fenner", "given": "Martin"}], "issued": {"date-parts": [[2010]]}}]`,
+			[]string{"Fenner, M. (2010a). C. J.", "Fenner, M. (2010b). D. J.", "Fenner, M. H. (2002). A. J.", "Fenner, M. H. (2010). B. J."}},
+		{"names added to the citation are not added to the entry", "chicago-author-date", "", `[
+			{"id": "a", "type": "book", "title": "A", "author": [{"family": "One", "given": "A."}, {"family": "Two", "given": "A."}, {"family": "Yi", "given": "A."}, {"family": "Four", "given": "A."}, {"family": "Five", "given": "A."}, {"family": "Six", "given": "A."}, {"family": "Seven", "given": "A."}], "issued": {"date-parts": [[2020]]}},
+			{"id": "b", "type": "book", "title": "B", "author": [{"family": "One", "given": "A."}, {"family": "Two", "given": "A."}, {"family": "Zhu", "given": "A."}, {"family": "Four", "given": "A."}, {"family": "Five", "given": "A."}, {"family": "Six", "given": "A."}, {"family": "Seven", "given": "A."}], "issued": {"date-parts": [[2020]]}}]`,
+			[]string{"One, A., A. Two, A. Yi, et al. 2020. A.", "One, A., A. Two, A. Zhu, et al. 2020. B."}},
+		{"the entry shows the names added to the citation", "chicago-author-date", "", `[
+			{"id": "a", "type": "book", "title": "A", "author": [{"family": "One", "given": "A."}, {"family": "Two", "given": "A."}, {"family": "Three", "given": "A."}, {"family": "Four", "given": "A."}, {"family": "Yi", "given": "A."}, {"family": "Six", "given": "A."}, {"family": "Seven", "given": "A."}], "issued": {"date-parts": [[2020]]}},
+			{"id": "b", "type": "book", "title": "B", "author": [{"family": "One", "given": "A."}, {"family": "Two", "given": "A."}, {"family": "Three", "given": "A."}, {"family": "Four", "given": "A."}, {"family": "Zhu", "given": "A."}, {"family": "Six", "given": "A."}, {"family": "Seven", "given": "A."}], "issued": {"date-parts": [[2020]]}}]`,
+			[]string{"One, A., A. Two, A. Three, A. Four, A. Yi, et al. 2020. A.", "One, A., A. Two, A. Three, A. Four, A. Zhu, et al. 2020. B."}},
 		{"labels in French", "apa", "fr-FR", `[{"id": "a", "type": "book", "title": "T", "editor": [{"family": "Doe", "given": "Jane"}], "issued": {"date-parts": [[2020]]}}]`,
 			[]string{"Doe, J. (Éd.). (2020). T."}},
+		{"year-suffixes by person", "chicago-author-date", "", `[
+			{"id": "a", "type": "book", "title": "A", "author": [{"family": "Fenner", "given": "Martin"}], "issued": {"date-parts": [[2013]]}},
+			{"id": "b", "type": "book", "title": "B", "author": [{"family": "Fenner", "given": "Martin"}], "issued": {"date-parts": [[2013]]}},
+			{"id": "c", "type": "book", "title": "C", "author": [{"family": "Fenner", "given": "Martin H"}], "issued": {"date-parts": [[2013]]}},
+			{"id": "d", "type": "book", "title": "D", "author": [{"family": "Fenner", "given": "Martin H"}], "issued": {"date-parts": [[2013]]}}]`,
+			[]string{"Fenner, Martin. 2013a. A.", "Fenner, Martin. 2013b. B.", "Fenner, Martin H. 2013a. C.", "Fenner, Martin H. 2013b. D."}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

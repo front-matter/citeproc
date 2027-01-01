@@ -431,8 +431,10 @@ func (e *Engine) addNamesAndGiven(g []*Cite, rule csl.GivennameRule) {
 	}
 	base := clashes()
 	best := map[*Cite]snapshot{}
+	start := map[*Cite]snapshot{}
 	for _, c := range g {
 		best[c] = snap(c, base[c])
+		start[c] = snap(c, base[c])
 	}
 	// improve records cites whose clashes went down; it reports whether
 	// any did.
@@ -527,10 +529,15 @@ func (e *Engine) addNamesAndGiven(g []*Cite, rule csl.GivennameRule) {
 	for _, c := range g {
 		if b := best[c]; b.clash < base[c] {
 			c.State.AddNames, c.State.Given = b.addNames, b.given
+			if b.addNames > 0 {
+				_, x := e.citeText(c)
+				c.State.Names = len(x.nameRecs)
+			}
 		} else {
-			// Nothing separated the cite from any other: keep the base
-			// form (a year-suffix may still disambiguate it).
-			c.State.AddNames, c.State.Given = 0, nil
+			// Nothing separated the cite from any other: go back to the
+			// form it had, with the given names that globalGivenNames
+			// expanded (a year-suffix may still disambiguate it).
+			c.State.AddNames, c.State.Given = start[c].addNames, start[c].given
 		}
 	}
 }
@@ -622,13 +629,14 @@ func (e *Engine) globalGivenNames(cites []*Cite, rule csl.GivennameRule) {
 				if p.texts[1] == o.texts[1] {
 					need = 2
 				}
+				if need > maxLevel {
+					// The allowed expansion doesn't separate these two
+					// names; it may still separate o from others.
+					continue
+				}
 				if need > level {
 					level = need
 				}
-			}
-			if level > maxLevel {
-				// The allowed expansion doesn't separate the names.
-				continue
 			}
 			if level > 0 {
 				setGiven(o.cite.State, o.idx, level)

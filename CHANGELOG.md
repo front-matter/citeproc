@@ -23,6 +23,14 @@ versions may change the API.
   "2ndnd ed.".
 - Labels and terms in English take title case for items in other languages
   too: "(Ed.)", not "(ed.)", for the editor of a German chapter in APA.
+- Names that initials tell apart get them even if two other names with the
+  same family name can't be told apart. "Fenner, M. H. (2010)" no longer
+  gets a year-suffix because of "Fenner, M. (2010)".
+- A bibliography entry shows no more authors before "et al." than the style
+  asks for when its citation needs more names to be told apart (Chicago).
+- Names that were told apart by given names keep them if a year-suffix is
+  needed too: "(M. Fenner 2013a)" and "(M. H. Fenner 2013a)", not
+  "(Fenner 2013a)" and "(Fenner 2013c)" (Chicago).
 - Labels take title case in every language: "(Éd.)", not "(éd.)", in French
   APA.
 
