@@ -44,6 +44,8 @@ versions may change the API.
 - In locales with punctuation outside quotation marks (British English,
   French, German), no period follows a quoted title that ends with one or
   with "?" or "!": "‘Why?’ Nature", not "‘Why?’. Nature".
+- Quotation marks of the locale don't count in sorting: in British English,
+  "‘Overview’" sorts before "‘Overview (Preprint)’".
 
 ## [0.3.2] - 2026-12-31
 

@@ -1006,6 +1006,8 @@ func TestProcessorFixes(t *testing.T) {
 			[]string{"Doe, J. (Éd.). (2020). T."}},
 		{"period after a quoted question", "chicago-author-date", "en-GB", `[{"id": "a", "type": "article-journal", "title": "Why?", "container-title": "Nature", "issued": {"date-parts": [[2020]]}}, {"id": "b", "type": "article-journal", "title": "Because", "container-title": "Nature", "issued": {"date-parts": [[2021]]}}]`,
 			[]string{"‘Because’. 2021. Nature.", "‘Why?’ 2020. Nature."}},
+		{"quotation marks don't count in sorting", "chicago-author-date", "en-GB", `[{"id": "a", "type": "article-journal", "title": "Overview", "container-title": "Nature", "issued": {"date-parts": [[2020]]}}, {"id": "b", "type": "article-journal", "title": "Overview (Preprint)", "container-title": "Nature", "issued": {"date-parts": [[2020]]}}]`,
+			[]string{"‘Overview’. 2020. Nature.", "‘Overview (Preprint)’. 2020. Nature."}},
 		{"year-suffixes by person", "chicago-author-date", "", `[
 			{"id": "a", "type": "book", "title": "A", "author": [{"family": "Fenner", "given": "Martin"}], "issued": {"date-parts": [[2013]]}},
 			{"id": "b", "type": "book", "title": "B", "author": [{"family": "Fenner", "given": "Martin"}], "issued": {"date-parts": [[2013]]}},

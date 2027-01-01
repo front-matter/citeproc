@@ -579,6 +579,9 @@ func (c *ctx) quote(n *Node) *Node {
 }
 
 func (c *ctx) quoteMark(term, def string) string {
+	if c.sorting {
+		return `"` // sortText drops it, but would keep ’ as an apostrophe
+	}
 	if s := c.term(term, csl.FormLong, false); s != "" {
 		return s
 	}
