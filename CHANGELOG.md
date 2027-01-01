@@ -5,7 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/). Before v1.0.0, minor
 versions may change the API.
 
-## [Unreleased]
+## [0.3.3] - 2027-01-01
 
 ### Added
 
@@ -200,6 +200,7 @@ processor.
 - Requires Go 1.27, the version Hugo requires.
 - Homebrew installs citeproc as a cask instead of a formula.
 
+[0.3.3]: https://github.com/front-matter/citeproc/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/front-matter/citeproc/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/front-matter/citeproc/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/front-matter/citeproc/compare/v0.2.2...v0.3.0
