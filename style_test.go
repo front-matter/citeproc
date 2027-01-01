@@ -12,7 +12,7 @@ import (
 )
 
 func TestLoadStyle(t *testing.T) {
-	for _, name := range []string{"apa", "chicago-notes-bibliography", "modern-language-association", "vancouver"} {
+	for _, name := range []string{"apa", "chicago-author-date", "chicago-notes-bibliography", "harvard-cite-them-right", "ieee", "modern-language-association", "nlm-citation-sequence", "vancouver", "vancouver-nlm"} {
 		s, err := LoadStyle(Styles(), name)
 		if err != nil {
 			t.Fatalf("LoadStyle(%q): %v", name, err)
@@ -30,7 +30,7 @@ func TestLoadStyle(t *testing.T) {
 func TestStyleIsNote(t *testing.T) {
 	for name, want := range map[string]bool{
 		"apa": false, "chicago-notes-bibliography": true,
-		"modern-language-association": false, "vancouver": false,
+		"modern-language-association": false, "vancouver": false, "vancouver-nlm": false,
 	} {
 		s, err := LoadStyle(Styles(), name)
 		if err != nil {
@@ -39,6 +39,46 @@ func TestStyleIsNote(t *testing.T) {
 		if got := s.IsNote(); got != want {
 			t.Errorf("%s: IsNote() = %v, want %v", name, got, want)
 		}
+	}
+}
+
+func TestLoadStyleDependent(t *testing.T) {
+	dependent := &fstest.MapFile{Data: []byte(`<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" default-locale="de-DE">
+<info><title>Dependent</title><id>dep</id><link href="http://www.zotero.org/styles/parent" rel="independent-parent"/></info></style>`)}
+	apa, err := fs.ReadFile(Styles(), "apa.csl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name      string
+		fsys      fs.FS
+		dependent bool
+	}{
+		{"with its parent", fstest.MapFS{"dep.csl": dependent, "parent.csl": {Data: apa}}, false},
+		{"without its parent", fstest.MapFS{"dep.csl": dependent}, true},
+		{"parent is dependent", fstest.MapFS{"dep.csl": dependent, "parent.csl": dependent}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := LoadStyle(tt.fsys, "dep")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s.Title() != "Dependent" || s.ID() != "dep" || s.ast.DefaultLocale != "de-DE" {
+				t.Errorf("title %q, id %q, locale %q", s.Title(), s.ID(), s.ast.DefaultLocale)
+			}
+			_, err = NewProcessor(s, nil, Options{})
+			if got := errors.Is(err, ErrDependentStyle); got != tt.dependent || (!got && err != nil) {
+				t.Errorf("NewProcessor: err = %v, want ErrDependentStyle: %v", err, tt.dependent)
+			}
+			if again, _ := LoadStyle(tt.fsys, "dep"); again != s {
+				t.Error("the style is not cached")
+			}
+		})
+	}
+	s, err := LoadStyle(fstest.MapFS{"parent.csl": {Data: apa}}, "parent")
+	if err != nil || s.Title() == "Dependent" {
+		t.Errorf("the parent style changed: %v, %v", s, err)
 	}
 }
 

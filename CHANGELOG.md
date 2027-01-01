@@ -5,6 +5,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/). Before v1.0.0, minor
 versions may change the API.
 
+## [Unreleased]
+
+### Added
+
+- The embedded styles include `chicago-author-date` (Chicago),
+  `harvard-cite-them-right` (Harvard), `ieee` (IEEE) and `vancouver-nlm`
+  (Vancouver) with its parent style `nlm-citation-sequence`.
+- `LoadStyle` loads a dependent style, such as `vancouver-nlm`, with the
+  formatting of its parent style if the file system has that too.
+
 ## [0.3.2] - 2026-12-31
 
 ### Fixed

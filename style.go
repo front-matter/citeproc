@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"strings"
 	"sync"
 
@@ -34,6 +35,10 @@ type Style struct {
 // LoadStyle reads "<name>.csl" from fsys (for example LoadStyle(Styles,
 // "apa")) and parses it. Parsed styles are cached by file content, so loading
 // the same style again is cheap and returns the same *Style.
+//
+// A dependent style, such as vancouver-nlm, renders as its parent style if
+// fsys has that too, with its own title and default locale. Without the
+// parent, NewProcessor returns ErrDependentStyle.
 func LoadStyle(fsys fs.FS, name string) (*Style, error) {
 	file := strings.TrimSuffix(name, ".csl") + ".csl"
 	data, err := fs.ReadFile(fsys, file)
@@ -47,7 +52,40 @@ func LoadStyle(fsys fs.FS, name string) (*Style, error) {
 	if err != nil {
 		return nil, fmt.Errorf("citeproc: style %q: %w", name, err)
 	}
+	if s.ast.IsDependent() {
+		return loadParent(fsys, name, s)
+	}
 	return s, nil
+}
+
+// loadParent returns the dependent style s with the formatting of its parent
+// style, or s itself if fsys doesn't have the parent.
+func loadParent(fsys fs.FS, name string, s *Style) (*Style, error) {
+	data, err := fs.ReadFile(fsys, path.Base(s.ast.IndependentParent())+".csl")
+	if errors.Is(err, fs.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("citeproc: reading the parent of style %q: %w", name, err)
+	}
+	parent, err := styleCache.get(data, parseStyle)
+	if err != nil {
+		return nil, fmt.Errorf("citeproc: parent of style %q: %w", name, err)
+	}
+	if parent.ast.IsDependent() {
+		return s, nil
+	}
+	key := [2]*Style{s, parent}
+	if v, ok := dependentCache.Load(key); ok {
+		return v.(*Style), nil
+	}
+	ast := *parent.ast
+	ast.Info = s.ast.Info
+	if s.ast.DefaultLocale != "" {
+		ast.DefaultLocale = s.ast.DefaultLocale
+	}
+	v, _ := dependentCache.LoadOrStore(key, &Style{ast: &ast})
+	return v.(*Style), nil
 }
 
 // ParseStyle parses a CSL style from XML without caching.
@@ -117,6 +155,9 @@ func localeLoader(fsys fs.FS) locale.Loader {
 var (
 	styleCache  memo[*Style]
 	localeCache memo[*csl.Locale]
+	// dependentCache maps a dependent style and its parent to the style
+	// that joins them.
+	dependentCache sync.Map
 	// builtinLocaleCache maps a tag to its parsed embedded locale.
 	builtinLocaleCache sync.Map
 )

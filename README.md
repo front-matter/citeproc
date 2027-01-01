@@ -43,7 +43,7 @@ citeproc render --cite "doe2020, 12" --cite "doe2020, chap. 3; roe1999" --format
 citeproc render --style my-style.csl --locale de-DE --output json refs.json
 ```
 
-`--format` is `html` (the default), `text`, `markdown` or `pandoc-html`. `--style` takes an embedded style (`apa`, `chicago-notes-bibliography`, `modern-language-association`, `vancouver`) or a path to a `.csl` file. See `citeproc render --help`.
+`--format` is `html` (the default), `text`, `markdown` or `pandoc-html`. `--style` takes an embedded style (`apa`, `chicago-author-date`, `chicago-notes-bibliography`, `harvard-cite-them-right`, `ieee`, `modern-language-association`, `nlm-citation-sequence`, `vancouver`, `vancouver-nlm`) or a path to a `.csl` file. See `citeproc render --help`.
 
 ### Zotero
 

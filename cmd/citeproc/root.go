@@ -93,7 +93,7 @@ Exit codes: 0 on success, 1 on errors, 2 on invalid arguments.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&opts.Style, "style", "apa", "embedded style name (apa, chicago-notes-bibliography, modern-language-association, vancouver) or path to a .csl file")
+	f.StringVar(&opts.Style, "style", "apa", "embedded style name (apa, chicago-author-date, chicago-notes-bibliography, harvard-cite-them-right, ieee, modern-language-association, nlm-citation-sequence, vancouver, vancouver-nlm) or path to a .csl file")
 	f.StringVar(&opts.Locale, "locale", "", "locale as a BCP 47 tag (default: the style's default-locale, else en-US)")
 	f.StringVar(&opts.Format, "format", "html", "markup of citations and entries: html, text, markdown or pandoc-html")
 	f.String("output", "text", "output: text, or json for one JSON object")
