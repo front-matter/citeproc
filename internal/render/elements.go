@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/front-matter/citeproc/internal/csl"
+	"github.com/front-matter/citeproc/internal/locale"
 	"github.com/front-matter/citeproc/internal/value"
 )
 
@@ -87,7 +88,7 @@ func (c *ctx) text(t *csl.Text) *Node {
 	if t.StripPeriods {
 		stripPeriods(content)
 	}
-	applyCase(content, t.TextCase, c.english, c.special)
+	applyCase(content, t.TextCase, c.english || (t.Source == csl.TextTerm && c.englishTerms()), c.special)
 	affixes := t.Affixes
 	if t.Source == csl.TextVariable && content.Link != "" && t.Name == "DOI" && doiResolver(affixes.Prefix) {
 		// "https://doi.org/" before a DOI is part of its link.
@@ -679,9 +680,13 @@ func (c *ctx) label(l *csl.Label) *Node {
 	if l.StripPeriods {
 		stripPeriods(content)
 	}
-	applyCase(content, l.TextCase, c.english, c.special)
+	applyCase(content, l.TextCase, true, c.special) // labels take title case in every language
 	return c.wrap(content, l.Formatting, l.Affixes, "", false)
 }
+
+// englishTerms reports whether the terms of the locale are English. They
+// take title case even if the item is in another language.
+func (c *ctx) englishTerms() bool { return locale.IsEnglish(c.loc.Lang()) }
 
 // isPlural decides a contextual label's number from the variable's value.
 // As in citeproc-js, "and", "&" and the locale's "and" term separate

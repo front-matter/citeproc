@@ -21,6 +21,10 @@ versions may change the API.
 
 - An edition that is an ordinal already ("2nd") prints as "2nd ed.", not
   "2ndnd ed.".
+- Labels and terms in English take title case for items in other languages
+  too: "(Ed.)", not "(ed.)", for the editor of a German chapter in APA.
+- Labels take title case in every language: "(Éd.)", not "(éd.)", in French
+  APA.
 
 ## [0.3.2] - 2026-12-31
 

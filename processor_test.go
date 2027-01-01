@@ -973,6 +973,7 @@ func TestProcessorUnevenDateRange(t *testing.T) {
 // citeproc-js and Pandoc, which agree on the wanted text.
 func TestProcessorFixes(t *testing.T) {
 	const book = `"type": "book", "title": "T", "author": [{"family": "Doe", "given": "J"}], "issued": {"date-parts": [[2020]]}`
+	const chapter = `"type": "chapter", "title": "T", "container-title": "Book", "author": [{"family": "Doe", "given": "J"}], "editor": [{"family": "Roe", "given": "A"}], "issued": {"date-parts": [[2020]]}`
 	tests := []struct {
 		name, style, locale, items string
 		want                       []string
@@ -981,6 +982,9 @@ func TestProcessorFixes(t *testing.T) {
 		{"edition 11th", "apa", "", `[{"id": "a", ` + book + `, "edition": "11th"}]`, []string{"Doe, J. (2020). T (11th ed.)."}},
 		{"edition 2", "apa", "", `[{"id": "a", ` + book + `, "edition": "2"}]`, []string{"Doe, J. (2020). T (2nd ed.)."}},
 		{"edition 2nd in German", "apa", "de-DE", `[{"id": "a", ` + book + `, "edition": "2nd"}]`, []string{"Doe, J. (2020). T (2. Aufl.)."}},
+		{"editor of a German item", "apa", "", `[{"id": "a", ` + chapter + `, "language": "de"}]`, []string{"Doe, J. (2020). T. In A. Roe (Ed.), Book."}},
+		{"labels in French", "apa", "fr-FR", `[{"id": "a", "type": "book", "title": "T", "editor": [{"family": "Doe", "given": "Jane"}], "issued": {"date-parts": [[2020]]}}]`,
+			[]string{"Doe, J. (Éd.). (2020). T."}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

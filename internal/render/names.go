@@ -269,7 +269,7 @@ func (c *ctx) nameLabel(l *csl.Label, term string, plural bool) *Node {
 	if l.StripPeriods {
 		stripPeriods(content)
 	}
-	applyCase(content, l.TextCase, c.english, c.special)
+	applyCase(content, l.TextCase, true, c.special) // labels take title case in every language
 	return c.wrap(content, l.Formatting, l.Affixes, "", false)
 }
 
